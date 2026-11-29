@@ -151,9 +151,32 @@ Only download APKs from the official LongLove GitHub repository.
 
 ### A little window into your loved one's world.
 
-*Official application screenshots and widget demonstrations are coming soon.*
+## 📱 App Preview
 
-![Preview](https://img.shields.io/badge/VELVET%20ROSE-CORAL%20GLASS-FF477E?style=for-the-badge)
+<div align="center">
+
+### A little window into your loved one's world. 💗
+
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/screenshots/home.png" width="220"/>
+      <br/><b>Home Screen</b>
+    </td>
+    <td align="center">
+      <img src="assets/screenshots/profile.png" width="220"/>
+      <br/><b>Your Profile</b>
+    </td>
+  </tr>
+</table>
+
+<i>Beautifully designed. Thoughtfully built. Made for love.</i>
+
+</div>
+
+---
+
 
 </div>
 
