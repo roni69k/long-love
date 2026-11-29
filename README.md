@@ -57,16 +57,6 @@ Whether it's your morning coffee, a beautiful sunset, a silly selfie, or simply 
 
 > Distance may separate us, but little moments keep us together.
 
-### Why LongLove?
-
-- No public social media feeds.
-- No follower counts.
-- Private, invitation-based connections.
-- Native Android home-screen photo widgets.
-- A romantic and immersive visual experience.
-- Built around meaningful everyday connections.
-
----
 
 ## ✨ Features
 
@@ -121,29 +111,7 @@ Sign in using Google or your email and password. Includes account registration, 
 </tr>
 </table>
 
-### Feature Overview
 
-| Feature | Availability |
-| :--- | :---: |
-| 📸 CameraX Photo Capture | ✅ Available |
-| 🖼️ Gallery Photo Sharing | ✅ Available |
-| 💌 Resizable Photo Widget | ✅ Available |
-| 💑 Six-Character Invite Codes | ✅ Available |
-| 👤 Custom User Profiles | ✅ Available |
-| 🔗 Private Circle Management | ✅ Available |
-| 🔐 Google Authentication | ✅ Available |
-| 📧 Email Authentication | ✅ Available |
-| 💬 Photo Captions | ✅ Available |
-| 🔄 Background Widget Sync | ✅ Available |
-| ⚡ Instant Push Widget Updates | ⚙️ Requires Cloud Function |
-| 🎨 Glassmorphism Interface | ✅ Available |
-| 📱 Android 10+ Support | ✅ Available |
-| 🔥 Love Streaks | 📅 Planned |
-| 💝 Private Love Notes | 📅 Planned |
-| 📅 Anniversary Tracker | 📅 Planned |
-| 💗 Photo Reactions | 📅 Planned |
-
----
 
 ## 📥 Download
 
