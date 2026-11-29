@@ -72,22 +72,6 @@ All features are currently planned or in development.
 
 </div>
 
----
-
-## 🚀 Roadmap
-
-- [ ] UI/UX Design
-- [ ] Authentication
-- [ ] Partner Connection
-- [ ] Real-time Photo Sharing
-- [ ] Home Screen Widgets
-- [ ] Memory Timeline
-- [ ] Love Streaks
-- [ ] Push Notifications
-- [ ] Beta Testing
-- [ ] Play Store Launch
-
----
 
 ## 📊 Repository Activity
 
