@@ -9,7 +9,9 @@ adb logcat -c
 adb shell am start -W -n com.longlove.app/.MainActivity | tee startup-results/launch.txt
 sleep 15
 adb logcat -d > startup-results/logcat.txt
-adb logcat -b crash -d | tee startup-results/crash.txt
+# Some Android 16 emulator images do not expose the optional crash buffer.
+# The complete logcat captured above remains the source of truth.
+adb logcat -b crash -d > startup-results/crash.txt 2>&1 || true
 adb exec-out screencap -p > startup-results/screen.png
 adb shell uiautomator dump /sdcard/longlove-window.xml >/dev/null 2>&1 || true
 adb pull /sdcard/longlove-window.xml startup-results/window.xml || true
