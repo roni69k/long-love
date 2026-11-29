@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = Application::class)
+@Config(sdk = [29], application = Application::class)
 class WidgetStorageTest {
     private val context get() = RuntimeEnvironment.getApplication()
 

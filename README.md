@@ -1,11 +1,11 @@
 # LongLove 💖
 
-💗 **LongLove** is a native Android Locket-style photo widget app built with **Kotlin**, **Jetpack Compose**, **CameraX**, **Jetpack Glance**, and **Firebase** — compatible with **Android 7.0 (API 24) and newer**.
+💗 **LongLove** is a native Android Locket-style photo widget app built with **Kotlin**, **Jetpack Compose**, **CameraX**, **Jetpack Glance**, and **Firebase** — compatible with **Android 10 (API 29) and newer**.
 
 Snap live photos and send them straight to your partner's or close friends' Android home-screen widget over the internet.
 
 ## Download on Android
-1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.1.apk`.
+1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.2.apk`.
 2. Open the `.apk` on your Android phone (allow *Install unknown apps* if prompted).
 3. Sign in or register using **Google** or **Email & Password**, share your 6-character invite code, and pin the **LongLove Photo** home-screen widget.
 
@@ -18,7 +18,7 @@ Snap live photos and send them straight to your partner's or close friends' Andr
 - **Auto-Updating Widget Sync**:
   - **Instant Push**: `LongLoveMessagingService` receives high-priority FCM `new_moment` data payloads and updates the Glance widget immediately in the background.
   - **Background Fallback**: `WidgetSyncWorker` (WorkManager) syncs periodically.
-- **Wide Android Compatibility**: Supports Android 7.0 (`minSdk = 24`) up to Android 16+ (`targetSdk = 36`, `compileSdk = 37`).
+- **Wide Android Compatibility**: Supports Android 10 (`minSdk = 29`) through Android 16+ (`targetSdk = 36`, `compileSdk = 37`).
 
 ## Project Structure
 - `app/` — Native Android app (Kotlin, Jetpack Compose, CameraX, Jetpack Glance, Firebase, Release Signing)

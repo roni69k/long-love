@@ -7,6 +7,12 @@
 -keep class com.longlove.app.sync.LongLoveMessagingService { *; }
 -keep class com.longlove.app.widget.** { *; }
 
+# WorkManager creates Room's generated database implementation via reflection.
+# R8 9.x can remove its no-arg constructor even though the class is retained.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
 # ── Credential Manager / Google Sign-In ──────────────────────────────────────
 -keep class androidx.credentials.** { *; }
 -keepclassmembers class androidx.credentials.** { *; }

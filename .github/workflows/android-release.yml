@@ -69,9 +69,8 @@ jobs:
           chmod +x gradlew
           VER="${{ steps.meta.outputs.version }}"
           if [ -n "$LONGLOVE_STORE_FILE" ]; then
-            ./gradlew assembleRelease bundleRelease --no-daemon
+            ./gradlew assembleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk "release-assets/LongLove-${VER}.apk"
-            cp app/build/outputs/bundle/release/app-release.aab "release-assets/LongLove-${VER}.aab"
           else
             ./gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk "release-assets/LongLove-${VER}.apk"
@@ -85,7 +84,7 @@ jobs:
           name: LongLove ${{ steps.meta.outputs.version }}
           body: |
             ## LongLove ${{ steps.meta.outputs.version }} (Android)
-            - Download and install **`LongLove-${{ steps.meta.outputs.version }}.apk`** on Android 7.0+ (`minSdk 24`).
+            - Download and install **`LongLove-${{ steps.meta.outputs.version }}.apk`** on Android 10+ (`minSdk 29`).
             - Fix widget photos returning after sign-out and preserve the previous photo when a download fails.
             - Show sync and camera errors, and cancel previous-account data loads when switching accounts.
             - Use compact push messages and durable background widget sync. The updated optional Firebase Cloud Function requires a separate deployment.

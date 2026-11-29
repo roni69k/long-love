@@ -6,12 +6,11 @@ on:
     paths:
       - .github/workflows/android-startup.yml
       - scripts/smoke-launch.sh
+      - app/**
+      - gradle/**
+      - build.gradle.kts
+      - settings.gradle.kts
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Published release to test
-        default: v1.1.1
-        required: true
 
 permissions:
   contents: read
@@ -26,12 +25,29 @@ jobs:
         api: [29, 36]
     steps:
       - uses: actions/checkout@v4
-      - name: Download published APK
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Restore Firebase config
         env:
-          RELEASE_TAG: ${{ inputs.tag || 'v1.1.1' }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          VERSION="${RELEASE_TAG#v}"
-          curl -fL "https://github.com/roni69k/long-love/releases/download/${RELEASE_TAG}/LongLove-${VERSION}.apk" -o app-under-test.apk
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          fi
+      - name: Build optimized APK with test signing key
+        env:
+          LONGLOVE_STORE_FILE: ${{ runner.temp }}/startup-test.jks
+          LONGLOVE_STORE_PASSWORD: android
+          LONGLOVE_KEY_ALIAS: androiddebugkey
+          LONGLOVE_KEY_PASSWORD: android
+        run: |
+          keytool -genkeypair -keystore "$LONGLOVE_STORE_FILE" -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+          ./gradlew assembleRelease --no-daemon
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -46,16 +62,16 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/smoke-launch.sh app-under-test.apk
+          script: bash scripts/smoke-launch.sh app/build/outputs/apk/release/app-release.apk
       - name: Report startup crash
         if: steps.launch.outcome == 'failure'
         run: |
-          echo 'Published APK did not survive startup.'
+          echo 'Optimized APK did not survive startup.'
           cat startup-results/launch.txt || true
           cat startup-results/crash.txt || true
           grep -A 80 -E 'FATAL EXCEPTION|AndroidRuntime|Process: com.longlove.app' startup-results/logcat.txt || true
           DETAILS=$(grep -A 35 -m 1 'FATAL EXCEPTION' startup-results/logcat.txt | head -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
-          echo "::error title=Published APK startup crash::${DETAILS:-No fatal exception was captured; inspect the startup artifact.}"
+          echo "::error title=Optimized APK startup crash::${DETAILS:-No fatal exception was captured; inspect the startup artifact.}"
           exit 1
       - name: Upload startup evidence
         if: always()
