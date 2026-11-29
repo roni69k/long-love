@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.format.DateUtils
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -647,8 +648,15 @@ private fun MomentHistoryCard(
                 .fillMaxWidth()
                 .aspectRatio(1.1f)
         ) {
+            val imageModel: Any = remember(moment.imageUrl) {
+                if (moment.imageUrl.startsWith("data:image/") && moment.imageUrl.contains("base64,")) {
+                    Base64.decode(moment.imageUrl.substringAfter("base64,"), Base64.DEFAULT)
+                } else {
+                    moment.imageUrl
+                }
+            }
             AsyncImage(
-                model = moment.imageUrl,
+                model = imageModel,
                 contentDescription = "Moment from ${moment.senderName}",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

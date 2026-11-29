@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import com.longlove.app.model.Moment
 import com.longlove.app.model.WidgetSnapshot
@@ -96,7 +97,9 @@ object WidgetStorage {
     private fun saveSourceToScaledFile(context: Context, imageUrl: String, targetFile: File): Boolean {
         if (imageUrl.isBlank()) return false
         return runCatching {
-            val bytes = if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+            val bytes = if (imageUrl.startsWith("data:image/") && imageUrl.contains("base64,")) {
+                Base64.decode(imageUrl.substringAfter("base64,"), Base64.DEFAULT)
+            } else if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
                 val connection = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15_000
                     readTimeout = 20_000

@@ -126,11 +126,10 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
 
-    // Firebase
+    // Firebase (Free Spark plan: Auth + Firestore + optional Messaging)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
     implementation(libs.kotlinx.coroutines.play.services)
 }

@@ -26,19 +26,14 @@ Snap live photos and send them straight to your partner's or close friends' Andr
 - `PRIVACY_POLICY.md` & `LICENSE` — Privacy Policy (for Google Play Console) and MIT License
 - `web/` — Optional standalone browser preview / SQLite prototype
 
-## Connecting Multi-Phone Cloud Sync (Firebase)
-To sync photos across two separate Android phones:
+## Connecting Multi-Phone Cloud Sync (100% Free Firebase Spark Plan)
+LongLove stores compressed photos directly inside **Cloud Firestore**, so it works on Firebase's **100% free Spark plan** (no Firebase Storage, no Cloud Functions, and no credit card required!):
 1. Create a project in [Firebase Console](https://console.firebase.google.com/) and register Android package **`com.longlove.app`**.
 2. Download `google-services.json` and place it at `app/google-services.json` (see [app/google-services.json.example](app/google-services.json.example)).
-3. Enable **Authentication (Email/Password)**, **Cloud Firestore**, and **Firebase Storage**.
-4. Deploy the rules and push Cloud Function:
-   ```bash
-   cd firebase
-   firebase deploy --only firestore:rules,storage
-   cd functions && npm install && cd ..
-   firebase deploy --only functions
-   ```
+3. Enable **Authentication -> Sign-in method -> Email/Password**.
+4. Create **Cloud Firestore Database** (Production mode) and publish [firebase/firestore.rules](firebase/firestore.rules) in the **Rules** tab.
 5. Build with Android Studio or Gradle:
    ```bash
-   ./gradlew assembleDebug
+   ./gradlew assembleRelease
    ```
+*(Optional: if you later upgrade to Firebase Blaze, you can also deploy `firebase/functions` for instant background FCM pushes.)*

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -14,7 +15,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.messaging.FirebaseMessaging
-import com.google.firebase.storage.FirebaseStorage
 import com.longlove.app.model.Moment
 import com.longlove.app.model.UserProfile
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +33,8 @@ object FirebaseRepository {
 
     private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     private const val CODE_LENGTH = 6
-    private const val MAX_UPLOAD_DIMENSION = 1080
+    private const val MAX_UPLOAD_DIMENSION = 720
+    private const val MAX_FIRESTORE_IMAGE_BYTES = 360 * 1024
 
     fun isConfigured(context: Context): Boolean {
         return FirebaseApp.getApps(context).isNotEmpty()
@@ -41,7 +42,6 @@ object FirebaseRepository {
 
     private fun auth(): FirebaseAuth = FirebaseAuth.getInstance()
     private fun firestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
-    private fun storage(): FirebaseStorage = FirebaseStorage.getInstance()
 
     fun currentUser(context: Context): FirebaseUser? {
         if (!isConfigured(context)) return null
@@ -245,9 +245,8 @@ object FirebaseRepository {
     ): Moment {
         val jpegBytes = prepareCompressedJpeg(context, imageUri)
         val momentId = UUID.randomUUID().toString()
-        val storageRef = storage().reference.child("moments/${profile.uid}/$momentId.jpg")
-        storageRef.putBytes(jpegBytes).await()
-        val downloadUrl = storageRef.downloadUrl.await().toString()
+        val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val imageDataUrl = "data:image/jpeg;base64,$encoded"
 
         val recipients = profile.friendIds.distinct().filter { it != profile.uid }
         val participants = (recipients + profile.uid).distinct()
@@ -257,7 +256,7 @@ object FirebaseRepository {
             senderName = profile.displayName.ifBlank { "Someone" },
             recipientIds = recipients,
             participantIds = participants,
-            imageUrl = downloadUrl,
+            imageUrl = imageDataUrl,
             caption = caption.trim().take(80),
             createdAt = System.currentTimeMillis()
         )
@@ -297,7 +296,11 @@ object FirebaseRepository {
             if (scaled !== oriented) oriented.recycle()
 
             val out = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 84, out)
+            for (quality in listOf(80, 68, 56, 44)) {
+                out.reset()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                if (out.size() <= MAX_FIRESTORE_IMAGE_BYTES) break
+            }
             scaled.recycle()
             out.toByteArray()
         }
