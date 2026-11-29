@@ -250,40 +250,6 @@ flowchart LR
     style I fill:#FF477E,color:#FFFFFF
 ```
 
----
-
-## 📂 Project Structure
-
-```text
-long-love/
-│
-├── app/
-│   └── Native Android application
-│       ├── Kotlin
-│       ├── Jetpack Compose
-│       ├── CameraX
-│       ├── Jetpack Glance
-│       └── Firebase integration
-│
-├── firebase/
-│   ├── Firestore security rules
-│   ├── Storage security rules
-│   └── Cloud Functions
-│
-├── web/
-│   └── Optional browser preview
-│
-├── .github/
-│   └── workflows/
-│       └── android-release.yml
-│
-├── PRIVACY_POLICY.md
-├── LICENSE
-└── README.md
-```
-
----
-
 ## 🚀 Developer Setup
 
 ### Prerequisites
@@ -368,31 +334,6 @@ To build a release APK:
 
 Release builds may require additional signing configuration.
 
----
-
-## ☁️ Firebase Cloud Synchronization
-
-LongLove supports two cloud synchronization configurations.
-
-| Capability | Spark Plan | Blaze Plan |
-| :--- | :---: | :---: |
-| Email Authentication | ✅ | ✅ |
-| Google Sign-In | ✅ | ✅ |
-| Cloud Firestore | ✅ | ✅ |
-| Compressed Photo Storage | ✅ | ✅ |
-| Partner Connections | ✅ | ✅ |
-| Periodic Widget Sync | ✅ | ✅ |
-| Instant Cloud Function Push | ❌ | ✅ |
-
-### Free Spark Configuration
-
-LongLove stores compressed photos directly in Cloud Firestore, allowing basic multi-phone synchronization without requiring Firebase Storage or Cloud Functions.
-
-The Spark plan can be used without enabling billing, subject to Firebase's usage quotas and Firestore document size limits.
-
-### Instant Background Updates
-
-For faster widget updates while the application is closed, enable the Firebase Blaze plan and deploy the included Cloud Function.
 
 ```bash
 npx firebase-tools login
@@ -457,41 +398,6 @@ For more information:
 
 LongLove does not currently claim end-to-end encryption. Please avoid sharing highly sensitive content until the security model has been independently reviewed.
 
----
-
-## 🗺 Roadmap
-
-### Core Application
-
-- [x] Native Android application
-- [x] Jetpack Compose interface
-- [x] Google authentication
-- [x] Email/password authentication
-- [x] Camera and gallery integration
-- [x] Private invitation codes
-- [x] User profile customization
-- [x] Firebase cloud synchronization
-- [x] Home-screen photo widget
-- [x] Periodic background synchronization
-- [x] Automated APK release workflow
-
-### Future Improvements
-
-- [ ] Photo reactions
-- [ ] Love streaks
-- [ ] Shared memory timeline
-- [ ] Private love notes
-- [ ] Anniversary countdown
-- [ ] Relationship milestones
-- [ ] Additional widget designs
-- [ ] Advanced privacy controls
-- [ ] Improved synchronization efficiency
-- [ ] Google Play Store release
-- [ ] iOS application feasibility
-
-The roadmap is subject to change as development progresses.
-
----
 
 ## 📊 Repository Statistics
 
