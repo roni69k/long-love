@@ -24,10 +24,14 @@ import com.longlove.app.sync.WidgetStorage
 import com.longlove.app.sync.WidgetUpdater
 import com.longlove.app.widget.LongLoveWidgetReceiver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +45,8 @@ data class LongLoveUiState(
     val isGoogleBusy: Boolean = false,
     val isSending: Boolean = false,
     val isPairingBusy: Boolean = false,
+    val removingFriendId: String? = null,
+    val isProfileBusy: Boolean = false,
     val profile: UserProfile? = null,
     val friends: List<UserProfile> = emptyList(),
     val moments: List<Moment> = emptyList(),
@@ -63,6 +69,7 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeAuthAndData() {
         viewModelScope.launch {
             FirebaseRepository.observeAuthUser(appContext)
@@ -94,10 +101,16 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
                                 .catch { reportSyncFailure(it) }
                                 .collectLatest { profile ->
                                     _uiState.update { it.copy(profile = profile) }
-                                    runCatching {
-                                        val friends = FirebaseRepository.fetchFriends(profile?.friendIds.orEmpty())
-                                        _uiState.update { it.copy(friends = friends) }
-                                    }.onFailure(::reportSyncFailure)
+                                }
+                        }
+                        launch {
+                            _uiState
+                                .map { it.profile?.friendIds.orEmpty() }
+                                .distinctUntilChanged()
+                                .flatMapLatest { FirebaseRepository.observeFriends(appContext, it) }
+                                .catch { reportSyncFailure(it) }
+                                .collectLatest { friends ->
+                                    _uiState.update { it.copy(friends = friends) }
                                 }
                         }
                         launch {
@@ -336,6 +349,83 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun removeFriend(friend: UserProfile) {
+        val current = _uiState.value
+        val uid = current.profile?.uid ?: return
+        if (friend.uid.isBlank() || current.removingFriendId != null) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    removingFriendId = friend.uid,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            runCatching {
+                FirebaseRepository.unfriend(uid, friend.uid)
+            }.onSuccess {
+                _uiState.update { state ->
+                    state.copy(
+                        removingFriendId = null,
+                        profile = state.profile?.copy(
+                            friendIds = state.profile.friendIds.filterNot { it == friend.uid }
+                        ),
+                        friends = state.friends.filterNot { it.uid == friend.uid },
+                        statusMessage = "Removed ${friend.displayName.ifBlank { "friend" }} from your circle."
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        removingFriendId = null,
+                        errorMessage = error.localizedMessage ?: "Could not remove this friend."
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateProfile(
+        displayName: String,
+        photoUri: Uri?,
+        removePhoto: Boolean,
+        onSaved: () -> Unit
+    ) {
+        val uid = _uiState.value.profile?.uid ?: return
+        if (_uiState.value.isProfileBusy) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isProfileBusy = true, errorMessage = null, statusMessage = null)
+            }
+            runCatching {
+                FirebaseRepository.updateProfile(
+                    context = appContext,
+                    uid = uid,
+                    displayName = displayName,
+                    photoUri = photoUri,
+                    removePhoto = removePhoto
+                )
+            }.onSuccess { savedProfile ->
+                _uiState.update {
+                    it.copy(
+                        isProfileBusy = false,
+                        profile = savedProfile,
+                        statusMessage = "Profile updated."
+                    )
+                }
+                onSaved()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isProfileBusy = false,
+                        errorMessage = error.localizedMessage ?: "Could not update your profile."
+                    )
+                }
+            }
+        }
+    }
+
     fun sendMoment(imageUri: Uri, caption: String, onSent: () -> Unit) {
         val current = _uiState.value
         val profile = current.profile ?: return
@@ -366,7 +456,7 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     fun setMomentOnWidget(moment: Moment) {
         viewModelScope.launch {
             runCatching {
-                WidgetUpdater.updateFromMoment(appContext, moment)
+                WidgetUpdater.updateFromMoment(appContext, moment, allowOlder = true)
             }.onSuccess {
                 _uiState.update { it.copy(statusMessage = "Home screen widget updated!") }
             }.onFailure(::reportSyncFailure)

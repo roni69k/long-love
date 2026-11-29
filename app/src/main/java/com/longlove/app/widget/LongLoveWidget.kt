@@ -41,6 +41,8 @@ import com.longlove.app.R
 import com.longlove.app.model.WidgetSnapshot
 import com.longlove.app.sync.WidgetStorage
 import com.longlove.app.sync.WidgetSyncWorker
+import com.longlove.app.sync.WidgetUpdater
+import kotlinx.coroutines.withTimeoutOrNull
 
 class LongLoveWidget : GlanceAppWidget() {
 
@@ -201,6 +203,13 @@ class RefreshWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
+        // Keep a durable update queued in case the launcher stops this
+        // short-lived widget callback while the direct refresh is running.
         WidgetSyncWorker.enqueueOneTime(context, expedited = true)
+        runCatching {
+            withTimeoutOrNull(6_000L) {
+                WidgetUpdater.refreshFromRemote(context)
+            }
+        }
     }
 }

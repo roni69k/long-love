@@ -110,7 +110,7 @@ Made with ❤️ in India.
 </div>
 
 ## Download on Android
-1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.2.apk`.
+1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.3.apk`.
 2. Open the `.apk` on your Android phone (allow *Install unknown apps* if prompted).
 3. Sign in or register using **Google** or **Email & Password**, share your 6-character invite code, and pin the **LongLove Photo** home-screen widget.
 
@@ -118,6 +118,7 @@ Made with ❤️ in India.
 - **Home-Screen Photo Widget (`LongLoveWidget`)**: Built with Jetpack Glance (`2x2`+ resizable), displaying the latest photo, sender name, relative timestamp, caption, tap-to-open, and manual refresh.
 - **Velvet Rose & Coral Glass UI**: Translucent glass cards with animated ambient aura lighting (`NeonBackdrop`) across the app and widget.
 - **Google Sign-In & Email/Password Auth**: One-tap Google authentication via Android Credential Manager alongside Email/Password sign-up, sign-in, and password reset.
+- **Profiles & Circle Controls**: Change your display name/profile picture and mutually unfriend anyone from your connected circle.
 - **CameraX & Photo Composer**: Front/back camera toggle, flash toggle, gallery picker fallback, captions, and JPEG compression before upload.
 - **Unique 6-Character Invite Codes**: Register an account, get your unique 6-character code, and pair with your partner or close friends.
 - **Auto-Updating Widget Sync**:
@@ -128,7 +129,7 @@ Made with ❤️ in India.
 ## Project Structure
 - `app/` — Native Android app (Kotlin, Jetpack Compose, CameraX, Jetpack Glance, Firebase, Release Signing)
 - `firebase/` — Firestore security rules, Storage rules, and `onMomentCreated` Cloud Function for instant FCM widget pushes
-- `.github/workflows/android-release.yml` — Automated Android APK & Play Store `.aab` GitHub Releases workflow
+- `.github/workflows/android-release.yml` — Automated signed APK-only GitHub Releases workflow
 - `PRIVACY_POLICY.md` & `LICENSE` — Privacy Policy (for Google Play Console) and MIT License
 - `web/` — Optional standalone browser preview / SQLite prototype
 
@@ -142,4 +143,12 @@ LongLove stores compressed photos directly inside **Cloud Firestore**, so it wor
    ```bash
    ./gradlew assembleRelease
    ```
-*(Optional: if you later upgrade to Firebase Blaze, you can also deploy `firebase/functions` for instant background FCM pushes.)*
+Publish the included Firestore rules when installing this release; they enable
+secure pairing, mutual unfriend, profile editing, and the fast widget inbox. For
+instant background updates while the app is closed, the project must also use
+Firebase Blaze and deploy the included Cloud Function:
+```bash
+npx firebase-tools deploy --only firestore:rules,functions
+```
+Without the function, Android's periodic background fallback can take 15 minutes
+or longer depending on the phone's battery restrictions.

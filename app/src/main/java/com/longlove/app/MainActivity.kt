@@ -56,6 +56,8 @@ class MainActivity : ComponentActivity() {
                         uiState = uiState,
                         onSendMoment = viewModel::sendMoment,
                         onConnectCode = viewModel::connectWithCode,
+                        onRemoveFriend = viewModel::removeFriend,
+                        onUpdateProfile = viewModel::updateProfile,
                         onPinWidget = { viewModel.requestPinWidget(this) },
                         onRefreshWidget = viewModel::refreshWidget,
                         onSetMomentOnWidget = viewModel::setMomentOnWidget,

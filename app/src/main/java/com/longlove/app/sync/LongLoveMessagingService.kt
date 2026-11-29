@@ -15,12 +15,14 @@ import com.google.firebase.messaging.RemoteMessage
 import com.longlove.app.MainActivity
 import com.longlove.app.R
 import com.longlove.app.data.FirebaseRepository
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 class LongLoveMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        WidgetSyncWorker.enqueueOneTime(applicationContext)
+        WidgetSyncWorker.enqueueTokenSync(applicationContext, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -30,17 +32,28 @@ class LongLoveMessagingService : FirebaseMessagingService() {
         val recipientUid = data["recipientUid"]
         if (recipientUid != null && recipientUid != uid) return
 
-        // WorkManager survives the service callback/process ending and fetches
-        // the photo using the current account's Firestore permissions.
-        WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
         if (data["type"] != "new_moment") {
+            WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
             return
         }
+        val momentId = data["momentId"].orEmpty()
         val senderName = data["senderName"].orEmpty().ifBlank { "Friend" }
         val caption = data["caption"].orEmpty()
-        // Legacy pushes do not identify the recipient account. Sync them, but
-        // do not display potentially private text left over from another login.
+        // Notify and queue durable work before doing any network/image work.
+        // Android gives message callbacks only a short execution window.
         if (recipientUid == uid) showMomentNotification(senderName, caption)
+        WidgetSyncWorker.enqueueOneTime(
+            applicationContext,
+            expedited = true,
+            momentId = momentId
+        )
+        if (momentId.isNotBlank()) runCatching {
+            runBlocking {
+                withTimeoutOrNull(IMMEDIATE_REFRESH_TIMEOUT_MS) {
+                    WidgetUpdater.refreshFromMomentId(applicationContext, momentId)
+                }
+            }
+        }
     }
 
     private fun showMomentNotification(senderName: String, caption: String) {
@@ -85,6 +98,7 @@ class LongLoveMessagingService : FirebaseMessagingService() {
     companion object {
         private const val CHANNEL_ID = "longlove_moments"
         private const val NOTIFICATION_ID = 2026
+        private const val IMMEDIATE_REFRESH_TIMEOUT_MS = 6_000L
     }
 }
 

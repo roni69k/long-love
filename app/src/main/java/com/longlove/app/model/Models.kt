@@ -5,6 +5,7 @@ data class UserProfile(
     val displayName: String = "",
     val email: String = "",
     val inviteCode: String = "",
+    val profilePhotoUrl: String = "",
     val friendIds: List<String> = emptyList(),
     val fcmTokens: List<String> = emptyList(),
     val createdAt: Long = 0L

@@ -8,11 +8,15 @@ import com.longlove.app.widget.LongLoveWidget
 
 object WidgetUpdater {
 
-    suspend fun updateFromMoment(context: Context, moment: Moment) {
+    suspend fun updateFromMoment(
+        context: Context,
+        moment: Moment,
+        allowOlder: Boolean = false
+    ) {
         val appContext = context.applicationContext
         val uid = FirebaseRepository.currentUser(appContext)?.uid ?: return
         if (uid !in moment.participantIds) return
-        val changed = WidgetStorage.cacheMomentForWidget(appContext, moment)
+        val changed = WidgetStorage.cacheMomentForWidget(appContext, moment, allowOlder)
         if (changed || WidgetStorage.loadSnapshot(appContext).hasPhoto) {
             LongLoveWidget().updateAll(appContext)
         }
@@ -32,6 +36,13 @@ object WidgetUpdater {
             WidgetStorage.cacheMomentForWidget(appContext, latest)
         }
         LongLoveWidget().updateAll(appContext)
+    }
+
+    suspend fun refreshFromMomentId(context: Context, momentId: String): Boolean {
+        val appContext = context.applicationContext
+        val moment = FirebaseRepository.fetchMomentById(appContext, momentId) ?: return false
+        updateFromMoment(appContext, moment)
+        return true
     }
 
     suspend fun redraw(context: Context) {

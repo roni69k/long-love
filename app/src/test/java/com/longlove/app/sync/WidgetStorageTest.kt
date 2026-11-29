@@ -40,9 +40,10 @@ class WidgetStorageTest {
         }
     }
 
-    private fun moment(id: String = "one") = Moment(
+    private fun moment(id: String = "one", createdAt: Long = 100L) = Moment(
         id = id, senderName = "Partner", caption = "Hello",
-        imageUrl = "data:image/png;base64," + Base64.encodeToString(imageBytes(), Base64.NO_WRAP)
+        imageUrl = "data:image/png;base64," + Base64.encodeToString(imageBytes(), Base64.NO_WRAP),
+        createdAt = createdAt
     )
 
     @Test fun cachesPhotoAndSkipsUnchangedMoment() = runBlocking {
@@ -60,7 +61,10 @@ class WidgetStorageTest {
         val before = WidgetStorage.loadSnapshot(context)
         val bytes = File(before.localImagePath).readBytes()
         try {
-            WidgetStorage.cacheMomentForWidget(context, Moment(id = "broken", imageUrl = ""))
+            WidgetStorage.cacheMomentForWidget(
+                context,
+                Moment(id = "broken", imageUrl = "", createdAt = 200L)
+            )
             fail("An unreadable photo must not be reported as a successful sync")
         } catch (_: IOException) { }
         assertEquals(before, WidgetStorage.loadSnapshot(context))
@@ -74,6 +78,24 @@ class WidgetStorageTest {
         assertFalse(file.exists())
         assertFalse(WidgetStorage.loadSnapshot(context).hasPhoto)
         assertNull(WidgetStorage.loadWidgetBitmap(context))
+    }
+
+    @Test fun delayedOlderMomentCannotReplaceNewerWidgetPhoto() = runBlocking {
+        assertTrue(WidgetStorage.cacheMomentForWidget(context, moment("new", createdAt = 200L)))
+        assertFalse(WidgetStorage.cacheMomentForWidget(context, moment("old", createdAt = 100L)))
+        assertEquals("new", WidgetStorage.loadSnapshot(context).momentId)
+    }
+
+    @Test fun explicitHistoryPinCanSelectAnOlderMoment() = runBlocking {
+        WidgetStorage.cacheMomentForWidget(context, moment("new", createdAt = 200L))
+        assertTrue(
+            WidgetStorage.cacheMomentForWidget(
+                context,
+                moment("old", createdAt = 100L),
+                allowOlder = true
+            )
+        )
+        assertEquals("old", WidgetStorage.loadSnapshot(context).momentId)
     }
 
     @Test fun signOutDuringDownloadCannotRestorePreviousAccountsPhoto() = runBlocking {

@@ -22,6 +22,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            firebase/functions/package-lock.json
+            firebase/rules-tests/package-lock.json
+
       - name: Accept Android SDK licenses
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -55,6 +64,8 @@ jobs:
 
       - name: Run regression tests and Android lint
         run: |
+          npm --prefix firebase/rules-tests ci
+          npm --prefix firebase/rules-tests run test:emulator
           node --test firebase/functions/notify-moment.test.js
           ./gradlew testDebugUnitTest lintRelease --no-daemon
 
@@ -68,6 +79,10 @@ jobs:
           mkdir -p release-assets
           chmod +x gradlew
           VER="${{ steps.meta.outputs.version }}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ -z "$LONGLOVE_STORE_FILE" ]; then
+            echo "Release signing secrets are required for a tagged release."
+            exit 1
+          fi
           if [ -n "$LONGLOVE_STORE_FILE" ]; then
             ./gradlew assembleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk "release-assets/LongLove-${VER}.apk"
@@ -87,6 +102,9 @@ jobs:
             - Download and install **`LongLove-${{ steps.meta.outputs.version }}.apk`** on Android 10+ (`minSdk 29`).
             - Fix widget photos returning after sign-out and preserve the previous photo when a download fails.
             - Show sync and camera errors, and cancel previous-account data loads when switching accounts.
-            - Use compact push messages and durable background widget sync. The updated optional Firebase Cloud Function requires a separate deployment.
+            - Refresh the widget in one tap, fetch only the newest photo, and process push updates immediately.
+            - Add editable profile names/photos and mutual unfriend with confirmation.
+            - Publish the included Firestore rules for secure pairing, profile editing, unfriend, and fast widget inboxes.
+            - The included Firebase Cloud Function must be deployed separately for instant updates while the app is closed.
           files: release-assets/*
           make_latest: true

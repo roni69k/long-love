@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.longlove.app.model.UserProfile
 import com.longlove.app.ui.theme.ChampagneGold
 import com.longlove.app.ui.theme.CoralAccent
@@ -70,15 +76,19 @@ fun FriendsSheet(
     profile: UserProfile?,
     friends: List<UserProfile>,
     isPairingBusy: Boolean,
+    removingFriendId: String?,
     onConnectCode: (String) -> Unit,
+    onRemoveFriend: (UserProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
     var copiedNotice by remember { mutableStateOf(false) }
+    var pendingRemoval by remember { mutableStateOf<UserProfile?>(null) }
+    val actionsBusy = isPairingBusy || removingFriendId != null
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!actionsBusy) onDismiss() },
         containerColor = Color(0xF50E0C17)
     ) {
         Column(
@@ -203,7 +213,7 @@ fun FriendsSheet(
                         onConnectCode(codeInput)
                         codeInput = ""
                     },
-                    enabled = !isPairingBusy && codeInput.trim().length >= 4,
+                    enabled = !actionsBusy && codeInput.trim().length >= 4,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                     contentPadding = PaddingValues(),
                     shape = RoundedCornerShape(16.dp),
@@ -267,12 +277,24 @@ fun FriendsSheet(
                                     .background(RoseCoralGradientBrush),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = name.firstOrNull()?.uppercase() ?: "F",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
+                                val avatar = remember(friend.profilePhotoUrl) {
+                                    friendProfileImageModel(friend.profilePhotoUrl)
+                                }
+                                if (avatar != null) {
+                                    AsyncImage(
+                                        model = avatar,
+                                        contentDescription = "$name profile picture",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(40.dp).clip(CircleShape)
+                                    )
+                                } else {
+                                    Text(
+                                        text = name.firstOrNull()?.uppercase() ?: "F",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -287,16 +309,80 @@ fun FriendsSheet(
                                     color = TextSecondary
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(MintLive)
-                            )
+                            if (removingFriendId == friend.uid) {
+                                CircularProgressIndicator(
+                                    color = CoralAccent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = { pendingRemoval = friend },
+                                    enabled = !actionsBusy,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(SurfaceGlass)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonRemove,
+                                        contentDescription = "Remove $name",
+                                        tint = CoralAccent,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    pendingRemoval?.let { friend ->
+        val name = friend.displayName.ifBlank { "this friend" }
+        AlertDialog(
+            onDismissRequest = { if (!actionsBusy) pendingRemoval = null },
+            title = { Text("Remove $name?") },
+            text = {
+                Text(
+                    "You'll be removed from each other's circles and won't receive new moments. " +
+                        "Existing moments stay in history, and you can reconnect later."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRemoval = null
+                        onRemoveFriend(friend)
+                    },
+                    enabled = !actionsBusy
+                ) {
+                    Text("Remove", color = CoralAccent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingRemoval = null },
+                    enabled = !actionsBusy
+                ) {
+                    Text("Cancel")
+                }
+            },
+            containerColor = SurfaceElevatedGlass,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary
+        )
+    }
+}
+
+private fun friendProfileImageModel(photoUrl: String): Any? {
+    if (photoUrl.isBlank()) return null
+    return if (photoUrl.startsWith("data:image/") && photoUrl.contains("base64,")) {
+        runCatching {
+            Base64.decode(photoUrl.substringAfter("base64,"), Base64.DEFAULT)
+        }.getOrNull()
+    } else {
+        photoUrl
     }
 }

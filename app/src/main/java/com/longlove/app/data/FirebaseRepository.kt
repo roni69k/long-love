@@ -15,6 +15,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.messaging.FirebaseMessaging
 import com.longlove.app.model.Moment
 import com.longlove.app.model.UserProfile
@@ -37,8 +38,11 @@ object FirebaseRepository {
 
     private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     private const val CODE_LENGTH = 6
+    private const val MAX_FRIEND_COUNT = 8
     private const val MAX_UPLOAD_DIMENSION = 720
     private const val MAX_FIRESTORE_IMAGE_BYTES = 360 * 1024
+    private const val MAX_PROFILE_IMAGE_DIMENSION = 320
+    private const val MAX_PROFILE_IMAGE_BYTES = 96 * 1024
     private val profileMutex = Mutex()
 
     fun isConfigured(context: Context): Boolean {
@@ -142,6 +146,7 @@ object FirebaseRepository {
                 displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackName,
                 email = user.email.orEmpty(),
                 inviteCode = code,
+                profilePhotoUrl = "",
                 friendIds = emptyList(),
                 fcmTokens = emptyList(),
                 createdAt = now
@@ -195,6 +200,53 @@ object FirebaseRepository {
         }
     }
 
+    fun observeFriends(context: Context, friendIds: List<String>): Flow<List<UserProfile>> {
+        if (!isConfigured(context)) return flowOf(emptyList())
+        val ids = friendIds.distinct().filter { it.isNotBlank() }
+        if (ids.isEmpty()) return flowOf(emptyList())
+        return callbackFlow {
+            val profiles = mutableMapOf<String, UserProfile>()
+            val initialized = mutableSetOf<String>()
+            fun emitProfiles() {
+                if (initialized.size == ids.size) {
+                    trySend(ids.mapNotNull { profiles[it] })
+                }
+            }
+            val registrations = ids.map { id ->
+                firestore().collection("users").document(id)
+                    .addSnapshotListener { snapshot, error ->
+                        synchronized(profiles) {
+                            if (error != null) {
+                                if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                                    profiles.remove(id)
+                                    initialized += id
+                                    emitProfiles()
+                                } else {
+                                    close(error)
+                                }
+                                return@addSnapshotListener
+                            }
+                            if (snapshot == null || !snapshot.exists()) {
+                                profiles.remove(id)
+                            } else {
+                                runCatching {
+                                    snapshot.toObject(UserProfile::class.java)?.copy(uid = id)
+                                }.onSuccess { profile ->
+                                    if (profile == null) profiles.remove(id) else profiles[id] = profile
+                                }.onFailure {
+                                    close(it)
+                                    return@addSnapshotListener
+                                }
+                            }
+                            initialized += id
+                            emitProfiles()
+                        }
+                    }
+            }
+            awaitClose { registrations.forEach { it.remove() } }
+        }
+    }
+
     suspend fun connectByInviteCode(currentUid: String, rawCode: String): UserProfile {
         val code = rawCode.trim().uppercase()
         require(code.length >= 4) { "Please enter a valid invite code." }
@@ -203,10 +255,28 @@ object FirebaseRepository {
         val targetUid = codeDoc.getString("uid")
             ?: error("No user found with invite code $code.")
         require(targetUid != currentUid) { "That is your own invite code." }
+        val currentFriends = firestore().collection("users").document(currentUid).get().await()
+            .get("friendIds") as? List<*> ?: emptyList<Any>()
+        require(targetUid !in currentFriends) { "You're already connected with this friend." }
+        require(currentFriends.distinct().size < MAX_FRIEND_COUNT) {
+            "Your circle can include up to $MAX_FRIEND_COUNT friends."
+        }
 
-        val targetDoc = firestore().collection("users").document(targetUid).get().await()
-        val targetProfile = targetDoc.toObject(UserProfile::class.java)?.copy(uid = targetUid)
-            ?: error("Friend profile could not be loaded.")
+        val pairingRequest = firestore().collection("pairingRequests").document(currentUid)
+        try {
+            pairingRequest.set(
+                mapOf(
+                    "requesterId" to currentUid,
+                    "targetId" to targetUid,
+                    "inviteCode" to code,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (error: Exception) {
+            // Older published rules do not know pairingRequests yet. Their
+            // existing friend update remains compatible during rollout.
+            if (error is CancellationException) throw error
+        }
 
         val batch = firestore().batch()
         batch.update(
@@ -220,7 +290,75 @@ object FirebaseRepository {
             FieldValue.arrayUnion(currentUid)
         )
         batch.commit().await()
-        return targetProfile
+        runCatching { pairingRequest.delete().await() }
+            .onFailure { if (it is CancellationException) throw it }
+
+        val targetDoc = firestore().collection("users").document(targetUid).get().await()
+        return targetDoc.toObject(UserProfile::class.java)?.copy(uid = targetUid)
+            ?: error("Friend profile could not be loaded.")
+    }
+
+    suspend fun unfriend(currentUid: String, friendUid: String) {
+        require(currentUid.isNotBlank() && friendUid.isNotBlank() && currentUid != friendUid) {
+            "Invalid friend account."
+        }
+        require(auth().currentUser?.uid == currentUid) { "Please sign in again." }
+        val users = firestore().collection("users")
+        val batch = firestore().batch()
+        batch.update(users.document(currentUid), "friendIds", FieldValue.arrayRemove(friendUid))
+        batch.update(users.document(friendUid), "friendIds", FieldValue.arrayRemove(currentUid))
+        batch.commit().await()
+
+        cleanupPairingRequest(currentUid, friendUid)
+        cleanupPairingRequest(friendUid, currentUid)
+    }
+
+    private suspend fun cleanupPairingRequest(requesterUid: String, expectedTargetUid: String) {
+        try {
+            val ref = firestore().collection("pairingRequests").document(requesterUid)
+            val snapshot = ref.get().await()
+            if (snapshot.getString("targetId") == expectedTargetUid) ref.delete().await()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+        }
+    }
+
+    suspend fun updateProfile(
+        context: Context,
+        uid: String,
+        displayName: String,
+        photoUri: Uri?,
+        removePhoto: Boolean
+    ): UserProfile {
+        require(auth().currentUser?.uid == uid) { "Please sign in again." }
+        val cleanName = displayName.trim()
+        require(cleanName.isNotBlank()) { "Enter your name." }
+        require(cleanName.length <= 40) { "Name must be 40 characters or fewer." }
+
+        val updates = mutableMapOf<String, Any>("displayName" to cleanName)
+        when {
+            photoUri != null -> {
+                val bytes = prepareCompressedJpeg(
+                    context = context,
+                    uri = photoUri,
+                    maxDimension = MAX_PROFILE_IMAGE_DIMENSION,
+                    maxBytes = MAX_PROFILE_IMAGE_BYTES,
+                    cropSquare = true
+                )
+                updates["profilePhotoUrl"] = "data:image/jpeg;base64," +
+                    Base64.encodeToString(bytes, Base64.NO_WRAP)
+            }
+            removePhoto -> updates["profilePhotoUrl"] = ""
+        }
+        firestore().collection("users").document(uid).update(updates).await()
+        runCatching {
+            auth().currentUser?.updateProfile(
+                UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()
+            )?.await()
+        }.onFailure { if (it is CancellationException) throw it }
+        val updated = firestore().collection("users").document(uid).get().await()
+        return updated.toObject(UserProfile::class.java)?.copy(uid = uid)
+            ?: error("Profile could not be reloaded.")
     }
 
     suspend fun syncFcmToken() {
@@ -265,6 +403,21 @@ object FirebaseRepository {
     suspend fun fetchLatestMomentForWidget(context: Context): Moment? {
         if (!isConfigured(context)) return null
         val uid = auth().currentUser?.uid ?: return null
+
+        // New clients maintain a tiny per-user pointer so widget refresh does
+        // not download every historical document (each one contains a photo).
+        val latestId = try {
+            firestore().collection("widgetInboxes").document(uid).get().await()
+                .getString("momentId").orEmpty()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ""
+        }
+        if (latestId.isNotBlank()) {
+            fetchMomentById(context, latestId)?.let { return it }
+        }
+
+        // Legacy fallback for moments sent before widget inboxes existed.
         val snapshot = firestore().collection("moments")
             .whereArrayContains("participantIds", uid)
             .get()
@@ -274,6 +427,14 @@ object FirebaseRepository {
             .mapNotNull { doc -> doc.toObject(Moment::class.java)?.copy(id = doc.id) }
             .sortedByDescending { it.createdAt }
         return moments.firstOrNull { it.senderId != uid } ?: moments.firstOrNull()
+    }
+
+    suspend fun fetchMomentById(context: Context, momentId: String): Moment? {
+        if (!isConfigured(context) || momentId.isBlank()) return null
+        val uid = auth().currentUser?.uid ?: return null
+        val doc = firestore().collection("moments").document(momentId).get().await()
+        val moment = doc.toObject(Moment::class.java)?.copy(id = doc.id) ?: return null
+        return moment.takeIf { uid in it.participantIds }
     }
 
     suspend fun sendMoment(
@@ -287,7 +448,9 @@ object FirebaseRepository {
         val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
         val imageDataUrl = "data:image/jpeg;base64,$encoded"
 
-        val recipients = profile.friendIds.distinct().filter { it != profile.uid }
+        val recipients = profile.friendIds.distinct()
+            .filter { it != profile.uid }
+            .take(MAX_FRIEND_COUNT)
         val participants = (recipients + profile.uid).distinct()
         val moment = Moment(
             id = momentId,
@@ -301,10 +464,38 @@ object FirebaseRepository {
         )
 
         firestore().collection("moments").document(momentId).set(moment).await()
+
+        // The pointer is an optimization. Keep sending compatible with projects
+        // that have not published the new widgetInboxes rules yet.
+        if (recipients.isNotEmpty()) {
+            try {
+                val inboxBatch = firestore().batch()
+                recipients.forEach { recipientId ->
+                    inboxBatch.set(
+                        firestore().collection("widgetInboxes").document(recipientId),
+                        mapOf(
+                            "recipientId" to recipientId,
+                            "momentId" to momentId,
+                            "senderId" to profile.uid,
+                            "createdAt" to moment.createdAt
+                        )
+                    )
+                }
+                inboxBatch.commit().await()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+            }
+        }
         return moment
     }
 
-    private suspend fun prepareCompressedJpeg(context: Context, uri: Uri): ByteArray =
+    private suspend fun prepareCompressedJpeg(
+        context: Context,
+        uri: Uri,
+        maxDimension: Int = MAX_UPLOAD_DIMENSION,
+        maxBytes: Int = MAX_FIRESTORE_IMAGE_BYTES,
+        cropSquare: Boolean = false
+    ): ByteArray =
         withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
             val orientation = resolver.openInputStream(uri)?.use { stream ->
@@ -317,9 +508,13 @@ object FirebaseRepository {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
 
-            val maxSide = max(bounds.outWidth, bounds.outHeight)
+            val samplingSide = if (cropSquare) {
+                minOf(bounds.outWidth, bounds.outHeight)
+            } else {
+                max(bounds.outWidth, bounds.outHeight)
+            }
             var sampleSize = 1
-            while (maxSide / sampleSize > MAX_UPLOAD_DIMENSION * 2) {
+            while (samplingSide / sampleSize > maxDimension * 2) {
                 sampleSize *= 2
             }
 
@@ -331,18 +526,30 @@ object FirebaseRepository {
             val oriented = applyExifOrientation(decoded, orientation)
             if (oriented !== decoded) decoded.recycle()
 
-            val scaled = scaleDownIfNeeded(oriented, MAX_UPLOAD_DIMENSION)
-            if (scaled !== oriented) oriented.recycle()
+            val cropped = if (cropSquare) centerCropSquare(oriented) else oriented
+            if (cropped !== oriented) oriented.recycle()
+
+            val scaled = scaleDownIfNeeded(cropped, maxDimension)
+            if (scaled !== cropped) cropped.recycle()
 
             val out = ByteArrayOutputStream()
-            for (quality in listOf(80, 68, 56, 44)) {
+            for (quality in listOf(82, 70, 58, 46, 34)) {
                 out.reset()
                 scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                if (out.size() <= MAX_FIRESTORE_IMAGE_BYTES) break
+                if (out.size() <= maxBytes) break
             }
             scaled.recycle()
+            check(out.size() <= maxBytes) { "Photo is too detailed. Please choose another image." }
             out.toByteArray()
         }
+
+    private fun centerCropSquare(bitmap: Bitmap): Bitmap {
+        if (bitmap.width == bitmap.height) return bitmap
+        val size = minOf(bitmap.width, bitmap.height)
+        val left = (bitmap.width - size) / 2
+        val top = (bitmap.height - size) / 2
+        return Bitmap.createBitmap(bitmap, left, top, size, size)
+    }
 
     private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
         val matrix = Matrix()
@@ -352,6 +559,14 @@ object FirebaseRepository {
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
             ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postScale(-1f, 1f)
+                matrix.postRotate(270f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postScale(-1f, 1f)
+                matrix.postRotate(90f)
+            }
             else -> return bitmap
         }
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)

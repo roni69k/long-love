@@ -1,0 +1,15 @@
+{
+  "name": "longlove-firestore-rules-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test firestore.rules.test.js",
+    "test:emulator": "firebase emulators:exec --config ../../firebase.json --only firestore --project demo-longlove --log-verbosity QUIET \"npm test\""
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase": "^12.0.0"
+  },
+  "devDependencies": {
+    "firebase-tools": "13.35.1"
+  }
+}

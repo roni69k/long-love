@@ -1,35 +1,233 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function changedOnlyFriendIds() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friendIds']);
+    }
+
+    function addedFriends() {
+      return request.resource.data.friendIds.toSet()
+        .difference(resource.data.friendIds.toSet());
+    }
+
+    function removedFriends() {
+      return resource.data.friendIds.toSet()
+        .difference(request.resource.data.friendIds.toSet());
+    }
+
+    function validPairAddition(userId) {
+      let proof = get(
+        /databases/$(database)/documents/pairingRequests/$(request.auth.uid)
+      ).data;
+      return changedOnlyFriendIds() &&
+        request.resource.data.friendIds is list &&
+        request.resource.data.friendIds.size() <= 8 &&
+        addedFriends().size() == 1 &&
+        removedFriends().size() == 0 &&
+        proof.requesterId == request.auth.uid &&
+        proof.createdAt >= request.time - duration.value(15, 'm') &&
+        proof.createdAt <= request.time &&
+        (
+          (userId == request.auth.uid && addedFriends().hasOnly([proof.targetId])) ||
+          (userId == proof.targetId && addedFriends().hasOnly([request.auth.uid]))
+        );
+    }
+
+    function validFriendRemoval(userId) {
+      return changedOnlyFriendIds() &&
+        request.resource.data.friendIds is list &&
+        addedFriends().size() == 0 &&
+        removedFriends().size() > 0 &&
+        (
+          userId == request.auth.uid ||
+          removedFriends().hasOnly([request.auth.uid])
+        );
+    }
+
+    function validOwnedProfileUpdate(userId) {
+      return userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'email', 'profilePhotoUrl', 'fcmTokens'
+        ]) &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() > 0 &&
+        request.resource.data.displayName.size() <= 40 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 320 &&
+        request.resource.data.fcmTokens is list &&
+        request.resource.data.fcmTokens.size() <= 20 &&
+        validProfilePhoto(request.resource.data);
+    }
+
+    function validProfilePhoto(profile) {
+      return !('profilePhotoUrl' in profile) ||
+        (profile.profilePhotoUrl is string &&
+          profile.profilePhotoUrl.size() <= 140000 &&
+          (profile.profilePhotoUrl == '' ||
+            profile.profilePhotoUrl.matches('data:image/jpeg;base64,.*')));
+    }
 
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      // Users can edit their own profile, or mutual-pair by adding their own uid to another user's friendIds
-      allow update: if request.auth != null && (
+      allow get: if signedIn() && (
         request.auth.uid == userId ||
-        (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friendIds']) &&
-          request.resource.data.friendIds.hasAll(resource.data.friendIds) &&
-          request.resource.data.friendIds.hasAny([request.auth.uid])
-        )
+        request.auth.uid in resource.data.friendIds
+      );
+      allow list: if false;
+      allow create: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll([
+          'uid', 'displayName', 'email', 'inviteCode', 'friendIds', 'fcmTokens', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'inviteCode', 'profilePhotoUrl',
+          'friendIds', 'fcmTokens', 'createdAt'
+        ]) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() > 0 &&
+        request.resource.data.displayName.size() <= 40 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 320 &&
+        request.resource.data.inviteCode is string &&
+        request.resource.data.inviteCode.size() == 6 &&
+        request.resource.data.friendIds is list &&
+        request.resource.data.friendIds.size() == 0 &&
+        request.resource.data.fcmTokens is list &&
+        request.resource.data.fcmTokens.size() == 0 &&
+        request.resource.data.createdAt is int &&
+        validProfilePhoto(request.resource.data);
+      allow update: if signedIn() && (
+        validOwnedProfileUpdate(userId) ||
+        validPairAddition(userId) ||
+        validFriendRemoval(userId)
       );
     }
 
     match /inviteCodes/{code} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      // Invite codes work as secrets: a signed-in client may fetch a code it
+      // already knows, but cannot enumerate the collection.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.createdAt is int &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.inviteCode == code;
+    }
+
+    match /pairingRequests/{requesterId} {
+      allow get: if signedIn() && (
+        request.auth.uid == requesterId ||
+        request.auth.uid == resource.data.targetId
+      );
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == requesterId &&
+        request.resource.data.keys().hasOnly([
+          'requesterId', 'targetId', 'inviteCode', 'createdAt'
+        ]) &&
+        request.resource.data.requesterId == requesterId &&
+        request.resource.data.targetId is string &&
+        request.resource.data.targetId != requesterId &&
+        request.resource.data.inviteCode is string &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.createdAt == request.time &&
+        get(
+          /databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)
+        ).data.uid == request.resource.data.targetId;
+      allow delete: if signedIn() && (
+        request.auth.uid == requesterId ||
+        request.auth.uid == resource.data.targetId
+      );
+    }
+
+    function mutualFriend(recipientId) {
+      return recipientId != request.auth.uid &&
+        recipientId in get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.friendIds &&
+        request.auth.uid in get(
+          /databases/$(database)/documents/users/$(recipientId)
+        ).data.friendIds;
+    }
+
+    function validRecipientAt(recipientIds, index) {
+      return recipientIds.size() <= index || mutualFriend(recipientIds[index]);
     }
 
     match /moments/{momentId} {
-      allow read: if request.auth != null &&
+      allow read: if signedIn() &&
         request.auth.uid in resource.data.participantIds;
-      allow create: if request.auth != null &&
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'id', 'senderId', 'senderName', 'recipientIds', 'participantIds',
+          'imageUrl', 'caption', 'createdAt'
+        ]) &&
+        request.resource.data.id == momentId &&
         request.resource.data.senderId == request.auth.uid &&
-        request.auth.uid in request.resource.data.participantIds;
-      allow delete: if request.auth != null &&
+        request.resource.data.senderName is string &&
+        request.resource.data.senderName.size() <= 80 &&
+        request.resource.data.recipientIds is list &&
+        request.resource.data.recipientIds.size() <= 8 &&
+        request.resource.data.recipientIds.toSet().size() ==
+          request.resource.data.recipientIds.size() &&
+        request.resource.data.participantIds is list &&
+        request.resource.data.participantIds.toSet().size() ==
+          request.resource.data.participantIds.size() &&
+        request.resource.data.participantIds.size() ==
+          request.resource.data.recipientIds.size() + 1 &&
+        request.resource.data.participantIds.hasAll(request.resource.data.recipientIds) &&
+        request.resource.data.participantIds.hasAny([request.auth.uid]) &&
+        request.resource.data.imageUrl is string &&
+        request.resource.data.imageUrl.size() <= 520000 &&
+        request.resource.data.caption is string &&
+        request.resource.data.caption.size() <= 80 &&
+        request.resource.data.createdAt is int &&
+        request.resource.data.createdAt >= request.time.toMillis() - 86400000 &&
+        request.resource.data.createdAt <= request.time.toMillis() + 300000 &&
+        validRecipientAt(request.resource.data.recipientIds, 0) &&
+        validRecipientAt(request.resource.data.recipientIds, 1) &&
+        validRecipientAt(request.resource.data.recipientIds, 2) &&
+        validRecipientAt(request.resource.data.recipientIds, 3) &&
+        validRecipientAt(request.resource.data.recipientIds, 4) &&
+        validRecipientAt(request.resource.data.recipientIds, 5) &&
+        validRecipientAt(request.resource.data.recipientIds, 6) &&
+        validRecipientAt(request.resource.data.recipientIds, 7);
+      allow delete: if signedIn() &&
         resource.data.senderId == request.auth.uid;
+    }
+
+    function validWidgetInbox(recipientId) {
+      let inbox = request.resource.data;
+      let moment = get(
+        /databases/$(database)/documents/moments/$(inbox.momentId)
+      ).data;
+      return inbox.keys().hasOnly([
+          'recipientId', 'momentId', 'senderId', 'createdAt'
+        ]) &&
+        inbox.recipientId == recipientId &&
+        inbox.momentId is string &&
+        inbox.senderId == request.auth.uid &&
+        inbox.createdAt is int &&
+        moment.senderId == request.auth.uid &&
+        recipientId in moment.recipientIds &&
+        inbox.createdAt == moment.createdAt &&
+        recipientId in get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.friendIds &&
+        request.auth.uid in get(
+          /databases/$(database)/documents/users/$(recipientId)
+        ).data.friendIds;
+    }
+
+    match /widgetInboxes/{recipientId} {
+      allow read, delete: if signedIn() && request.auth.uid == recipientId;
+      allow create: if signedIn() && validWidgetInbox(recipientId);
+      allow update: if signedIn() && validWidgetInbox(recipientId) &&
+        request.resource.data.createdAt >= resource.data.createdAt;
     }
   }
 }
-

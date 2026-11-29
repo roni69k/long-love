@@ -61,7 +61,11 @@ object WidgetStorage {
         }.getOrNull()
     }
 
-    suspend fun cacheMomentForWidget(context: Context, moment: Moment): Boolean {
+    suspend fun cacheMomentForWidget(
+        context: Context,
+        moment: Moment,
+        allowOlder: Boolean = false
+    ): Boolean {
         val startedGeneration = synchronized(stateLock) { generation }
         return withContext(Dispatchers.IO) {
             cacheMutex.withLock {
@@ -69,9 +73,13 @@ object WidgetStorage {
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val currentId = prefs.getString(KEY_MOMENT_ID, "")
                 val currentUrl = prefs.getString(KEY_IMAGE_URL, "")
+                val currentCreatedAt = prefs.getLong(KEY_CREATED_AT, 0L)
                 val targetFile = File(context.filesDir, WIDGET_IMAGE_FILENAME)
 
                 if (currentId == moment.id && currentUrl == moment.imageUrl && targetFile.exists()) {
+                    return@withLock false
+                }
+                if (!allowOlder && currentId != moment.id && currentCreatedAt > moment.createdAt) {
                     return@withLock false
                 }
 

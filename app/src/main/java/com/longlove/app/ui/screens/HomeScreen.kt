@@ -36,8 +36,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
@@ -87,6 +87,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.longlove.app.model.Moment
+import com.longlove.app.model.UserProfile
 import com.longlove.app.ui.LongLoveUiState
 import com.longlove.app.ui.theme.ChampagneGold
 import com.longlove.app.ui.theme.CoralAccent
@@ -111,6 +112,8 @@ fun HomeScreen(
     uiState: LongLoveUiState,
     onSendMoment: (Uri, String, () -> Unit) -> Unit,
     onConnectCode: (String) -> Unit,
+    onRemoveFriend: (UserProfile) -> Unit,
+    onUpdateProfile: (String, Uri?, Boolean, () -> Unit) -> Unit,
     onPinWidget: () -> Unit,
     onRefreshWidget: () -> Unit,
     onSetMomentOnWidget: (Moment) -> Unit,
@@ -121,6 +124,7 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showFriendsSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
     var capturedUri by remember { mutableStateOf<Uri?>(null) }
     var caption by remember { mutableStateOf("") }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
@@ -169,12 +173,13 @@ fun HomeScreen(
             ) {
                 item {
                     TopHeaderBar(
+                        profile = uiState.profile,
                         friendCount = uiState.friends.size,
                         inviteCode = uiState.profile?.inviteCode.orEmpty(),
                         onFriendsClick = { showFriendsSheet = true },
                         onPinWidget = onPinWidget,
                         onRefreshWidget = onRefreshWidget,
-                        onSignOut = onSignOut
+                        onProfileClick = { showProfileSheet = true }
                     )
                 }
 
@@ -297,20 +302,35 @@ fun HomeScreen(
             profile = uiState.profile,
             friends = uiState.friends,
             isPairingBusy = uiState.isPairingBusy,
+            removingFriendId = uiState.removingFriendId,
             onConnectCode = onConnectCode,
+            onRemoveFriend = onRemoveFriend,
             onDismiss = { showFriendsSheet = false }
+        )
+    }
+    if (showProfileSheet) {
+        ProfileSheet(
+            profile = uiState.profile,
+            isSaving = uiState.isProfileBusy,
+            onSave = onUpdateProfile,
+            onSignOut = {
+                showProfileSheet = false
+                onSignOut()
+            },
+            onDismiss = { if (!uiState.isProfileBusy) showProfileSheet = false }
         )
     }
 }
 
 @Composable
 private fun TopHeaderBar(
+    profile: UserProfile?,
     friendCount: Int,
     inviteCode: String,
     onFriendsClick: () -> Unit,
     onPinWidget: () -> Unit,
     onRefreshWidget: () -> Unit,
-    onSignOut: () -> Unit
+    onProfileClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -382,13 +402,50 @@ private fun TopHeaderBar(
                 tint = TextPrimary,
                 onClick = onRefreshWidget
             )
-            HeaderIconPill(
-                icon = Icons.AutoMirrored.Rounded.Logout,
-                contentDescription = "Sign Out",
+            HeaderProfilePill(profile = profile, onClick = onProfileClick)
+        }
+    }
+}
+
+@Composable
+private fun HeaderProfilePill(profile: UserProfile?, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(SurfaceElevatedGlass)
+            .border(1.dp, GlassBorder, CircleShape)
+    ) {
+        val model = remember(profile?.profilePhotoUrl) {
+            profileImageModel(profile?.profilePhotoUrl.orEmpty())
+        }
+        if (model != null) {
+            AsyncImage(
+                model = model,
+                contentDescription = "Open profile",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.AccountCircle,
+                contentDescription = "Open profile",
                 tint = TextSecondary,
-                onClick = onSignOut
+                modifier = Modifier.size(22.dp)
             )
         }
+    }
+}
+
+private fun profileImageModel(photoUrl: String): Any? {
+    if (photoUrl.isBlank()) return null
+    return if (photoUrl.startsWith("data:image/") && photoUrl.contains("base64,")) {
+        runCatching {
+            Base64.decode(photoUrl.substringAfter("base64,"), Base64.DEFAULT)
+        }.getOrNull()
+    } else {
+        photoUrl
     }
 }
 
