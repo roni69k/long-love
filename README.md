@@ -7,6 +7,9 @@
   <img src="https://readme-typing-svg.demolab.com?font=Poppins&weight=600&size=22&duration=3000&pause=1000&color=FF477E&center=true&vCenter=true&width=500&lines=Distance+means+nothing.;Your+love.+Your+little+moments.;One+photo.+A+thousand+feelings.;Bringing+hearts+closer." alt="LongLove"/>
 </a>
 
+<div align="center">
+  <img src="./assets/banner.png" width="100%" alt="LongLove Banner"/>
+</div>
 <br/>
 
 ![Android](https://img.shields.io/badge/ANDROID-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
