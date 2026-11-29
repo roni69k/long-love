@@ -161,11 +161,11 @@ Only download APKs from the official LongLove GitHub repository.
 <table>
   <tr>
     <td align="center">
-      <img src="assets/screenshots/home.png" width="220"/>
+      <img src="assets/home.png" width="220"/>
       <br/><b>Home Screen</b>
     </td>
     <td align="center">
-      <img src="assets/screenshots/profile.png" width="220"/>
+      <img src="assets/profile.png" width="220"/>
       <br/><b>Your Profile</b>
     </td>
   </tr>
