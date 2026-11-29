@@ -23,12 +23,14 @@ import com.longlove.app.model.UserProfile
 import com.longlove.app.sync.WidgetStorage
 import com.longlove.app.sync.WidgetUpdater
 import com.longlove.app.widget.LongLoveWidgetReceiver
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,7 +48,6 @@ data class LongLoveUiState(
     val errorMessage: String? = null
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LongLoveViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext: Context = application.applicationContext
@@ -63,55 +64,64 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun observeAuthAndData() {
-        val authFlow = FirebaseRepository.observeAuthUser(appContext)
-
         viewModelScope.launch {
-            authFlow.flatMapLatest { user ->
-                _uiState.update { it.copy(isSignedIn = user != null) }
-                if (user == null) {
-                    flowOf(null)
-                } else {
-                    launch {
-                        runCatching {
-                            val fallback = user.displayName?.takeIf { it.isNotBlank() }
-                                ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
-                                ?: "Lovebird"
-                            FirebaseRepository.ensureUserProfile(user, fallback)
-                            FirebaseRepository.syncFcmToken()
+            FirebaseRepository.observeAuthUser(appContext)
+                .distinctUntilChangedBy { it?.uid }
+                .collectLatest { user ->
+                    _uiState.update {
+                        it.copy(isSignedIn = user != null, profile = null,
+                            friends = emptyList(), moments = emptyList())
+                    }
+                    if (user == null) {
+                        WidgetStorage.clear(appContext)
+                        runCatching { WidgetUpdater.redraw(appContext) }
+                            .onFailure(::reportSyncFailure)
+                        return@collectLatest
+                    }
+                    // Every task below belongs to this login and is cancelled
+                    // before the next account starts loading data.
+                    coroutineScope {
+                        launch {
+                            runCatching {
+                                val fallback = user.displayName?.takeIf { it.isNotBlank() }
+                                    ?: user.email?.substringBefore("@") ?: "Lovebird"
+                                FirebaseRepository.ensureUserProfile(user, fallback)
+                                FirebaseRepository.syncFcmToken()
+                            }.onFailure(::reportSyncFailure)
+                        }
+                        launch {
+                            FirebaseRepository.observeUserProfile(appContext, user.uid)
+                                .catch { reportSyncFailure(it) }
+                                .collectLatest { profile ->
+                                    _uiState.update { it.copy(profile = profile) }
+                                    runCatching {
+                                        val friends = FirebaseRepository.fetchFriends(profile?.friendIds.orEmpty())
+                                        _uiState.update { it.copy(friends = friends) }
+                                    }.onFailure(::reportSyncFailure)
+                                }
+                        }
+                        launch {
+                            FirebaseRepository.observeMoments(appContext, user.uid)
+                                .catch { reportSyncFailure(it) }
+                                .collectLatest { moments ->
+                                    _uiState.update { it.copy(moments = moments) }
+                                    val target = moments.firstOrNull { it.senderId != user.uid }
+                                        ?: moments.firstOrNull()
+                                    if (target != null) {
+                                        runCatching { WidgetUpdater.updateFromMoment(appContext, target) }
+                                            .onFailure(::reportSyncFailure)
+                                    }
+                                }
                         }
                     }
-                    FirebaseRepository.observeUserProfile(appContext, user.uid)
                 }
-            }.collect { profile ->
-                _uiState.update { it.copy(profile = profile) }
-                if (profile != null) {
-                    loadFriends(profile.friendIds)
-                } else {
-                    _uiState.update { it.copy(friends = emptyList()) }
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            authFlow.flatMapLatest { user ->
-                if (user == null) flowOf(emptyList())
-                else FirebaseRepository.observeMoments(appContext, user.uid)
-            }.collect { moments ->
-                _uiState.update { it.copy(moments = moments) }
-                val uid = _uiState.value.profile?.uid ?: FirebaseRepository.currentUser(appContext)?.uid
-                val widgetTarget = moments.firstOrNull { it.senderId != uid } ?: moments.firstOrNull()
-                if (widgetTarget != null) {
-                    runCatching { WidgetUpdater.updateFromMoment(appContext, widgetTarget) }
-                }
-            }
         }
     }
 
-    private fun loadFriends(friendIds: List<String>) {
-        viewModelScope.launch {
-            val loaded = runCatching { FirebaseRepository.fetchFriends(friendIds) }
-                .getOrDefault(emptyList())
-            _uiState.update { it.copy(friends = loaded) }
+    private fun reportSyncFailure(error: Throwable) {
+        if (error is CancellationException) throw error
+        _uiState.update {
+            it.copy(errorMessage = error.localizedMessage ?: "Could not sync your account. Please try again.")
         }
     }
 
@@ -280,6 +290,9 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
             }
         }
         WidgetStorage.clear(appContext)
+        viewModelScope.launch {
+            runCatching { WidgetUpdater.redraw(appContext) }.onFailure(::reportSyncFailure)
+        }
         _uiState.update {
             it.copy(
                 isSignedIn = false,
@@ -356,7 +369,7 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
                 WidgetUpdater.updateFromMoment(appContext, moment)
             }.onSuccess {
                 _uiState.update { it.copy(statusMessage = "Home screen widget updated!") }
-            }
+            }.onFailure(::reportSyncFailure)
         }
     }
 

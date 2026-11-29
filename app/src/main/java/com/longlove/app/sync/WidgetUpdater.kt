@@ -10,6 +10,8 @@ object WidgetUpdater {
 
     suspend fun updateFromMoment(context: Context, moment: Moment) {
         val appContext = context.applicationContext
+        val uid = FirebaseRepository.currentUser(appContext)?.uid ?: return
+        if (uid !in moment.participantIds) return
         val changed = WidgetStorage.cacheMomentForWidget(appContext, moment)
         if (changed || WidgetStorage.loadSnapshot(appContext).hasPhoto) {
             LongLoveWidget().updateAll(appContext)
@@ -18,11 +20,22 @@ object WidgetUpdater {
 
     suspend fun refreshFromRemote(context: Context) {
         val appContext = context.applicationContext
+        val uid = FirebaseRepository.currentUser(appContext)?.uid
+        if (uid == null) {
+            WidgetStorage.clear(appContext)
+            redraw(appContext)
+            return
+        }
         val latest = FirebaseRepository.fetchLatestMomentForWidget(appContext)
+        if (FirebaseRepository.currentUser(appContext)?.uid != uid) return
         if (latest != null) {
             WidgetStorage.cacheMomentForWidget(appContext, latest)
         }
         LongLoveWidget().updateAll(appContext)
+    }
+
+    suspend fun redraw(context: Context) {
+        LongLoveWidget().updateAll(context.applicationContext)
     }
 }
 

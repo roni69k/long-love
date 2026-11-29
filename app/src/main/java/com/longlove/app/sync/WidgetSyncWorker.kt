@@ -11,6 +11,8 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.longlove.app.data.FirebaseRepository
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 class WidgetSyncWorker(
@@ -21,8 +23,12 @@ class WidgetSyncWorker(
     override suspend fun doWork(): Result {
         return runCatching {
             WidgetUpdater.refreshFromRemote(applicationContext)
+            if (FirebaseRepository.currentUser(applicationContext) != null) {
+                FirebaseRepository.syncFcmToken()
+            }
             Result.success()
         }.getOrElse {
+            if (it is CancellationException) throw it
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
     }

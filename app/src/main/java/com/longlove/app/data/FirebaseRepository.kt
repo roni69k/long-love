@@ -19,6 +19,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.longlove.app.model.Moment
 import com.longlove.app.model.UserProfile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -174,9 +175,13 @@ object FirebaseRepository {
         return callbackFlow {
             val registration = firestore().collection("users").document(uid)
                 .addSnapshotListener { snapshot, error ->
-                    if (error != null) return@addSnapshotListener
-                    val profile = snapshot?.toObject(UserProfile::class.java)?.copy(uid = uid)
-                    trySend(profile)
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    runCatching {
+                        snapshot?.toObject(UserProfile::class.java)?.copy(uid = uid)
+                    }.onSuccess { trySend(it) }.onFailure { close(it) }
                 }
             awaitClose { registration.remove() }
         }
@@ -225,7 +230,7 @@ object FirebaseRepository {
             if (token.isNotBlank()) {
                 saveFcmToken(user.uid, token)
             }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     suspend fun saveFcmToken(uid: String, token: String) {
@@ -241,12 +246,17 @@ object FirebaseRepository {
             val registration = firestore().collection("moments")
                 .whereArrayContains("participantIds", uid)
                 .addSnapshotListener { snapshot, error ->
-                    if (error != null || snapshot == null) return@addSnapshotListener
-                    val moments = snapshot.documents
-                        .mapNotNull { doc -> doc.toObject(Moment::class.java)?.copy(id = doc.id) }
-                        .sortedByDescending { it.createdAt }
-                        .take(30)
-                    trySend(moments)
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    if (snapshot == null) return@addSnapshotListener
+                    runCatching {
+                        snapshot.documents
+                            .mapNotNull { doc -> doc.toObject(Moment::class.java)?.copy(id = doc.id) }
+                            .sortedByDescending { it.createdAt }
+                            .take(30)
+                    }.onSuccess { trySend(it) }.onFailure { close(it) }
                 }
             awaitClose { registration.remove() }
         }

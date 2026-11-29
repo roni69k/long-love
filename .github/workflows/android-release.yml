@@ -44,13 +44,19 @@ jobs:
       - name: Determine Release Version
         id: meta
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "$TAG" == v* ]]; then
-            VER="${TAG#v}"
-          else
-            VER="1.1"
+          VER=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)
+          test -n "$VER"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v${VER}" ]]; then
+            echo "Release tag must match app version v${VER}."
+            exit 1
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Run regression tests and Android lint
+        run: |
+          node --test firebase/functions/notify-moment.test.js
+          ./gradlew testDebugUnitTest lintRelease --no-daemon
 
       - name: Build Release or Debug Artifacts
         env:
@@ -74,11 +80,14 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name == 'main' && 'v1.1' || github.ref_name }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: LongLove ${{ steps.meta.outputs.version }}
           body: |
             ## LongLove ${{ steps.meta.outputs.version }} (Android)
             - Download and install **`LongLove-${{ steps.meta.outputs.version }}.apk`** on Android 7.0+ (`minSdk 24`).
-            - Redesigned Velvet Rose & Coral glass UI with **Google Sign-In / Register** and **Email & Password** cloud sync.
+            - Fix widget photos returning after sign-out and preserve the previous photo when a download fails.
+            - Show sync and camera errors, and cancel previous-account data loads when switching accounts.
+            - Use compact push messages and durable background widget sync. The updated optional Firebase Cloud Function requires a separate deployment.
           files: release-assets/*
           make_latest: true

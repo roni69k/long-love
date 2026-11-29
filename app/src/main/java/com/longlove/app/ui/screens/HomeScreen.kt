@@ -431,6 +431,8 @@ private fun CameraSnapCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var cameraReady by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -463,18 +465,22 @@ private fun CameraSnapCard(
                 val previewView = remember { PreviewView(context) }
 
                 DisposableEffect(lifecycleOwner, lensFacing) {
+                    var disposed = false
+                    cameraReady = false
+                    cameraError = null
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                     val executor = ContextCompat.getMainExecutor(context)
                     val listener = Runnable {
-                        val cameraProvider = cameraProviderFuture.get()
-                        val preview = Preview.Builder().build().apply {
-                            surfaceProvider = previewView.surfaceProvider
-                        }
-                        val selector = CameraSelector.Builder()
-                            .requireLensFacing(lensFacing)
-                            .build()
-
+                        if (disposed) return@Runnable
                         runCatching {
+                            val cameraProvider = cameraProviderFuture.get()
+                            val preview = Preview.Builder().build().apply {
+                                surfaceProvider = previewView.surfaceProvider
+                            }
+                            val selector = CameraSelector.Builder()
+                                .requireLensFacing(lensFacing)
+                                .build()
+
                             cameraProvider.unbindAll()
                             cameraProvider.bindToLifecycle(
                                 lifecycleOwner,
@@ -482,11 +488,16 @@ private fun CameraSnapCard(
                                 preview,
                                 imageCapture
                             )
+                            cameraReady = true
+                        }.onFailure {
+                            cameraError = "Camera unavailable. Try switching cameras or choose a photo from your gallery."
                         }
                     }
                     cameraProviderFuture.addListener(listener, executor)
 
                     onDispose {
+                        disposed = true
+                        cameraReady = false
                         runCatching {
                             if (cameraProviderFuture.isDone) {
                                 cameraProviderFuture.get().unbindAll()
@@ -634,7 +645,7 @@ private fun CameraSnapCard(
                     .padding(7.dp)
                     .clip(CircleShape)
                     .background(if (hasCameraPermission) Color.White else SurfaceElevatedGlass)
-                    .clickable(enabled = hasCameraPermission) {
+                    .clickable(enabled = hasCameraPermission && cameraReady) {
                         val file = File(context.cacheDir, "snap_${System.currentTimeMillis()}.jpg")
                         val options = ImageCapture.OutputFileOptions.Builder(file).build()
                         imageCapture.takePicture(
@@ -646,7 +657,8 @@ private fun CameraSnapCard(
                                 }
 
                                 override fun onError(exception: ImageCaptureException) {
-                                    // Keep viewfinder ready
+                                    file.delete()
+                                    cameraError = "Could not capture the photo. Please try again."
                                 }
                             }
                         )
@@ -669,6 +681,9 @@ private fun CameraSnapCard(
                     modifier = Modifier.size(22.dp)
                 )
             }
+        }
+        cameraError?.let { message ->
+            Text(text = message, color = TextSecondary, textAlign = TextAlign.Center)
         }
     }
 }
@@ -904,7 +919,9 @@ private fun MomentHistoryCard(
         ) {
             val imageModel: Any = remember(moment.imageUrl) {
                 if (moment.imageUrl.startsWith("data:image/") && moment.imageUrl.contains("base64,")) {
-                    Base64.decode(moment.imageUrl.substringAfter("base64,"), Base64.DEFAULT)
+                    runCatching {
+                        Base64.decode(moment.imageUrl.substringAfter("base64,"), Base64.DEFAULT)
+                    }.getOrDefault(byteArrayOf())
                 } else {
                     moment.imageUrl
                 }

@@ -5,7 +5,7 @@
 Snap live photos and send them straight to your partner's or close friends' Android home-screen widget over the internet.
 
 ## Download on Android
-1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.apk`.
+1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.1.apk`.
 2. Open the `.apk` on your Android phone (allow *Install unknown apps* if prompted).
 3. Sign in or register using **Google** or **Email & Password**, share your 6-character invite code, and pin the **LongLove Photo** home-screen widget.
 

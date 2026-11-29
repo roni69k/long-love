@@ -1,5 +1,7 @@
 package com.longlove.app.sync
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,66 +9,45 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.longlove.app.MainActivity
 import com.longlove.app.R
 import com.longlove.app.data.FirebaseRepository
-import com.longlove.app.model.Moment
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class LongLoveMessagingService : FirebaseMessagingService() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        val uid = FirebaseRepository.currentUser(applicationContext)?.uid ?: return
-        serviceScope.launch {
-            runCatching { FirebaseRepository.saveFcmToken(uid, token) }
-        }
+        WidgetSyncWorker.enqueueOneTime(applicationContext)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        val uid = FirebaseRepository.currentUser(applicationContext)?.uid ?: return
         val data = message.data
+        val recipientUid = data["recipientUid"]
+        if (recipientUid != null && recipientUid != uid) return
+
+        // WorkManager survives the service callback/process ending and fetches
+        // the photo using the current account's Firestore permissions.
+        WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
         if (data["type"] != "new_moment") {
-            WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
             return
         }
-
-        val momentId = data["momentId"].orEmpty()
-        val imageUrl = data["imageUrl"].orEmpty()
         val senderName = data["senderName"].orEmpty().ifBlank { "Friend" }
         val caption = data["caption"].orEmpty()
-        val createdAt = data["createdAt"]?.toLongOrNull() ?: System.currentTimeMillis()
-
-        if (momentId.isNotBlank() && imageUrl.isNotBlank()) {
-            val moment = Moment(
-                id = momentId,
-                senderName = senderName,
-                imageUrl = imageUrl,
-                caption = caption,
-                createdAt = createdAt
-            )
-            serviceScope.launch {
-                runCatching {
-                    WidgetUpdater.updateFromMoment(applicationContext, moment)
-                }.onFailure {
-                    WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
-                }
-            }
-        } else {
-            WidgetSyncWorker.enqueueOneTime(applicationContext, expedited = true)
-        }
-
-        showMomentNotification(senderName, caption)
+        // Legacy pushes do not identify the recipient account. Sync them, but
+        // do not display potentially private text left over from another login.
+        if (recipientUid == uid) showMomentNotification(senderName, caption)
     }
 
     private fun showMomentNotification(senderName: String, caption: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(

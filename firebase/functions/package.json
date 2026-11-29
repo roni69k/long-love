@@ -2,6 +2,9 @@
   "name": "longlove-functions",
   "description": "Cloud Functions for LongLove widget push updates",
   "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
   "engines": {
     "node": "20"
   },
