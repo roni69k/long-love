@@ -13,7 +13,6 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.messaging.FirebaseMessaging
 import com.longlove.app.model.Moment
 import com.longlove.app.model.UserProfile
@@ -208,13 +207,12 @@ object FirebaseRepository {
         return callbackFlow {
             val registration = firestore().collection("moments")
                 .whereArrayContains("participantIds", uid)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .limit(30)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null || snapshot == null) return@addSnapshotListener
-                    val moments = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(Moment::class.java)?.copy(id = doc.id)
-                    }
+                    val moments = snapshot.documents
+                        .mapNotNull { doc -> doc.toObject(Moment::class.java)?.copy(id = doc.id) }
+                        .sortedByDescending { it.createdAt }
+                        .take(30)
                     trySend(moments)
                 }
             awaitClose { registration.remove() }
@@ -226,14 +224,12 @@ object FirebaseRepository {
         val uid = auth().currentUser?.uid ?: return null
         val snapshot = firestore().collection("moments")
             .whereArrayContains("participantIds", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(10)
             .get()
             .await()
 
-        val moments = snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Moment::class.java)?.copy(id = doc.id)
-        }
+        val moments = snapshot.documents
+            .mapNotNull { doc -> doc.toObject(Moment::class.java)?.copy(id = doc.id) }
+            .sortedByDescending { it.createdAt }
         return moments.firstOrNull { it.senderId != uid } ?: moments.firstOrNull()
     }
 

@@ -1,4 +1,7 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class com.longlove.app.model.** { *; }
 -keepclassmembers class com.longlove.app.model.** { *; }
+-keep class com.longlove.app.sync.WidgetSyncWorker { *; }
+-keep class com.longlove.app.sync.LongLoveMessagingService { *; }
+-keep class com.longlove.app.widget.** { *; }
 -dontwarn com.google.errorprone.annotations.**

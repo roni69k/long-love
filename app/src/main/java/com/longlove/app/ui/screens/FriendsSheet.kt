@@ -53,12 +53,13 @@ import androidx.compose.ui.unit.sp
 import com.longlove.app.model.UserProfile
 import com.longlove.app.ui.theme.BgDark
 import com.longlove.app.ui.theme.GlassBorder
-import com.longlove.app.ui.theme.NeonBorderBrush
 import com.longlove.app.ui.theme.NeonCyan
 import com.longlove.app.ui.theme.NeonGradientBrush
 import com.longlove.app.ui.theme.SurfaceElevatedGlass
 import com.longlove.app.ui.theme.SurfaceGlass
 import com.longlove.app.ui.theme.TextSecondary
+import com.longlove.app.ui.theme.animatedNeonBorder
+import com.longlove.app.ui.theme.neonTextFieldColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +76,7 @@ fun FriendsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xE60B0E1E)
+        containerColor = Color(0xEC090B18)
     ) {
         Column(
             modifier = Modifier
@@ -87,16 +88,16 @@ fun FriendsSheet(
             Text(
                 text = "Your Circle",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold
             )
 
             // Personal invite code glass card
             Card(
                 colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.5.dp, NeonBorderBrush, RoundedCornerShape(20.dp))
+                    .animatedNeonBorder(cornerRadius = 22.dp, strokeWidth = 1.4.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -114,7 +115,7 @@ fun FriendsSheet(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = profile?.inviteCode?.ifBlank { "------" } ?: "------",
-                            fontSize = 24.sp,
+                            fontSize = 25.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = NeonCyan,
                             letterSpacing = 3.sp
@@ -157,7 +158,8 @@ fun FriendsSheet(
                     onValueChange = { codeInput = it.uppercase().take(8) },
                     label = { Text("Friend / GF code") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    colors = neonTextFieldColors(),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -169,25 +171,25 @@ fun FriendsSheet(
                     enabled = !isPairingBusy && codeInput.trim().length >= 4,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                     contentPadding = PaddingValues(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.height(54.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .height(54.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(NeonGradientBrush)
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 22.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isPairingBusy) {
                             CircularProgressIndicator(
-                                color = BgDark,
+                                color = Color.White,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(18.dp)
                             )
                         } else {
-                            Text("Pair", color = BgDark, fontWeight = FontWeight.ExtraBold)
+                            Text("Pair", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -215,9 +217,9 @@ fun FriendsSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(SurfaceElevatedGlass)
-                                .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
+                                .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -226,10 +228,10 @@ fun FriendsSheet(
                                 contentDescription = null,
                                 tint = NeonCyan,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
                                     .background(BgDark)
-                                    .padding(6.dp)
+                                    .padding(7.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {

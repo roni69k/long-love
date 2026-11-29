@@ -77,22 +77,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.longlove.app.model.Moment
 import com.longlove.app.ui.LongLoveUiState
-import com.longlove.app.ui.theme.BgDark
 import com.longlove.app.ui.theme.GlassBorder
+import com.longlove.app.ui.theme.LongLoveLogoMark
 import com.longlove.app.ui.theme.NeonBackdrop
-import com.longlove.app.ui.theme.NeonBorderBrush
 import com.longlove.app.ui.theme.NeonCyan
 import com.longlove.app.ui.theme.NeonGradientBrush
 import com.longlove.app.ui.theme.NeonPink
 import com.longlove.app.ui.theme.SurfaceElevatedGlass
 import com.longlove.app.ui.theme.SurfaceGlass
 import com.longlove.app.ui.theme.TextSecondary
+import com.longlove.app.ui.theme.animatedNeonBorder
+import com.longlove.app.ui.theme.neonTextFieldColors
 import java.io.File
 
 @Composable
@@ -220,10 +222,10 @@ fun HomeScreen(
                         Text(
                             text = "Recent Moments",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Tap any photo to show on widget",
+                            text = "Tap any card to pin on widget",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -234,10 +236,10 @@ fun HomeScreen(
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, GlassBorder, RoundedCornerShape(22.dp))
+                                .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
                         ) {
                             Column(
                                 modifier = Modifier.padding(20.dp),
@@ -245,10 +247,10 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = "No moments yet",
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Snap a photo above or connect with your partner using your invite code.",
+                                    text = "Snap a photo above or tap your circle pill at the top to pair with your partner.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -289,54 +291,69 @@ private fun TopHeaderBar(
     onSignOut: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(SurfaceGlass)
+            .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(SurfaceElevatedGlass)
-                .border(1.dp, NeonBorderBrush, RoundedCornerShape(50))
-                .clickable(onClick = onFriendsClick)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Group,
-                contentDescription = "Friends",
-                tint = NeonCyan,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = buildString {
-                    append(if (friendCount == 0) "Add Friend" else "$friendCount Friends")
-                    if (inviteCode.isNotBlank()) append(" • $inviteCode")
-                },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
-            )
+            LongLoveLogoMark(size = 34.dp, cornerRadius = 11.dp)
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(SurfaceElevatedGlass)
+                    .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                    .clickable(onClick = onFriendsClick)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Group,
+                    contentDescription = "Friends",
+                    tint = NeonCyan,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = buildString {
+                        append(if (friendCount == 0) "Add Friend" else "$friendCount Friends")
+                        if (inviteCode.isNotBlank()) append(" • $inviteCode")
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPinWidget) {
+            IconButton(onClick = onPinWidget, modifier = Modifier.size(36.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.AddToHomeScreen,
                     contentDescription = "Add Home Screen Widget",
-                    tint = NeonCyan
+                    tint = NeonCyan,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(onClick = onRefreshWidget) {
+            IconButton(onClick = onRefreshWidget, modifier = Modifier.size(36.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Refresh Widget"
+                    contentDescription = "Refresh Widget",
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(onClick = onSignOut) {
+            IconButton(onClick = onSignOut, modifier = Modifier.size(36.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Logout,
-                    contentDescription = "Sign Out"
+                    contentDescription = "Sign Out",
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -381,7 +398,7 @@ private fun CameraSnapCard(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(36.dp))
                 .background(SurfaceGlass)
-                .border(2.dp, NeonBorderBrush, RoundedCornerShape(36.dp)),
+                .animatedNeonBorder(cornerRadius = 36.dp, strokeWidth = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             if (hasCameraPermission) {
@@ -425,19 +442,52 @@ private fun CameraSnapCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                IconButton(
-                    onClick = onToggleFlash,
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(14.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x77090C1C))
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
-                        contentDescription = "Toggle flash",
-                        tint = if (flashEnabled) NeonCyan else Color.White
-                    )
+                    IconButton(
+                        onClick = onToggleFlash,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x88090B1A))
+                            .border(1.dp, GlassBorder, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                            contentDescription = "Toggle flash",
+                            tint = if (flashEnabled) NeonCyan else Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x88090B1A))
+                            .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(NeonPink)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "LIVE",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             } else {
                 Column(
@@ -446,22 +496,22 @@ private fun CameraSnapCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Camera permission lets you snap live moments",
+                        text = "Enable camera to snap live moments for their home screen",
                         color = TextSecondary
                     )
                     Button(
                         onClick = onRequestCamera,
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                         contentPadding = PaddingValues(),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(NeonGradientBrush)
-                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                                .padding(horizontal = 22.dp, vertical = 12.dp)
                         ) {
-                            Text("Enable Camera", color = BgDark, fontWeight = FontWeight.ExtraBold)
+                            Text("Enable Camera", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -477,7 +527,7 @@ private fun CameraSnapCard(
             IconButton(
                 onClick = onOpenGallery,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
                     .background(SurfaceElevatedGlass)
                     .border(1.dp, GlassBorder, CircleShape)
@@ -487,7 +537,7 @@ private fun CameraSnapCard(
 
             Box(
                 modifier = Modifier
-                    .size(78.dp)
+                    .size(82.dp)
                     .clip(CircleShape)
                     .border(4.dp, NeonGradientBrush, CircleShape)
                     .padding(7.dp)
@@ -516,7 +566,7 @@ private fun CameraSnapCard(
                 onClick = onToggleCamera,
                 enabled = hasCameraPermission,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
                     .background(SurfaceElevatedGlass)
                     .border(1.dp, GlassBorder, CircleShape)
@@ -546,7 +596,7 @@ private fun CapturedPhotoComposer(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(36.dp))
                 .background(SurfaceGlass)
-                .border(2.dp, NeonBorderBrush, RoundedCornerShape(36.dp))
+                .animatedNeonBorder(cornerRadius = 36.dp, strokeWidth = 2.dp)
         ) {
             AsyncImage(
                 model = photoUri,
@@ -562,7 +612,8 @@ private fun CapturedPhotoComposer(
                     .align(Alignment.TopStart)
                     .padding(14.dp)
                     .clip(CircleShape)
-                    .background(Color(0x88090C1C))
+                    .background(Color(0x88090B1A))
+                    .border(1.dp, GlassBorder, CircleShape)
             ) {
                 Icon(Icons.Rounded.Close, contentDescription = "Retake", tint = Color.White)
             }
@@ -574,6 +625,7 @@ private fun CapturedPhotoComposer(
             placeholder = { Text("Add a caption...") },
             singleLine = true,
             enabled = !isSending,
+            colors = neonTextFieldColors(),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         )
@@ -612,15 +664,15 @@ private fun CapturedPhotoComposer(
                 ) {
                     if (isSending) {
                         CircularProgressIndicator(
-                            color = BgDark,
+                            color = Color.White,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(20.dp)
                         )
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = BgDark)
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send to Widget", color = BgDark, fontWeight = FontWeight.ExtraBold)
+                            Text("Send to Widget", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -637,10 +689,10 @@ private fun MomentHistoryCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, NeonBorderBrush, RoundedCornerShape(24.dp))
+            .animatedNeonBorder(cornerRadius = 26.dp, strokeWidth = 1.2.dp)
             .clickable(onClick = onShowOnWidget)
     ) {
         Box(
@@ -662,21 +714,21 @@ private fun MomentHistoryCard(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Floating frosted glass footer pill
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xCC060711))
-                        )
-                    )
-                    .padding(16.dp)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0x9E090B1A))
+                    .border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -702,12 +754,20 @@ private fun MomentHistoryCard(
                         )
                     }
 
-                    Icon(
-                        imageVector = Icons.Rounded.Widgets,
-                        contentDescription = "Show on widget",
-                        tint = NeonCyan,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(NeonPink, NeonCyan))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Widgets,
+                            contentDescription = "Show on widget",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
