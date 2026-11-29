@@ -6,8 +6,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.longlove.app.data.FirebaseRepository
 import com.longlove.app.model.Moment
 import com.longlove.app.model.UserProfile
@@ -22,14 +31,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
-import kotlin.random.Random
 
 data class LongLoveUiState(
     val isFirebaseConfigured: Boolean = true,
-    val isDemoMode: Boolean = false,
     val isSignedIn: Boolean = false,
     val isAuthBusy: Boolean = false,
+    val isGoogleBusy: Boolean = false,
     val isSending: Boolean = false,
     val isPairingBusy: Boolean = false,
     val profile: UserProfile? = null,
@@ -60,13 +67,16 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             authFlow.flatMapLatest { user ->
-                _uiState.update { it.copy(isSignedIn = user != null, isDemoMode = false) }
+                _uiState.update { it.copy(isSignedIn = user != null) }
                 if (user == null) {
                     flowOf(null)
                 } else {
                     launch {
                         runCatching {
-                            FirebaseRepository.ensureUserProfile(user, user.displayName ?: "Lovebird")
+                            val fallback = user.displayName?.takeIf { it.isNotBlank() }
+                                ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                                ?: "Lovebird"
+                            FirebaseRepository.ensureUserProfile(user, fallback)
                             FirebaseRepository.syncFcmToken()
                         }
                     }
@@ -105,40 +115,19 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun enterDemoMode(displayName: String) {
-        val cleanName = displayName.trim().ifBlank { "You" }
-        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val code = buildString(6) {
-            repeat(6) { append(alphabet[Random.nextInt(alphabet.length)]) }
-        }
-        val demoProfile = UserProfile(
-            uid = "demo_user",
-            displayName = cleanName,
-            email = "demo@longlove.local",
-            inviteCode = code,
-            friendIds = emptyList(),
-            createdAt = System.currentTimeMillis()
-        )
-        _uiState.update {
-            it.copy(
-                isDemoMode = true,
-                isSignedIn = true,
-                profile = demoProfile,
-                friends = emptyList(),
-                moments = emptyList(),
-                errorMessage = null,
-                statusMessage = "Offline Demo Mode active — your code is $code"
-            )
-        }
-    }
-
     fun signIn(email: String, password: String) {
+        if (!FirebaseRepository.isConfigured(appContext)) {
+            _uiState.update {
+                it.copy(errorMessage = "Cloud service is not linked in this build yet. Add app/google-services.json and rebuild.")
+            }
+            return
+        }
         if (email.isBlank() || password.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Enter your email and password.") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isAuthBusy = true, errorMessage = null) }
+            _uiState.update { it.copy(isAuthBusy = true, errorMessage = null, statusMessage = null) }
             runCatching {
                 FirebaseRepository.signIn(email, password)
             }.onSuccess {
@@ -152,6 +141,12 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun signUp(email: String, password: String, displayName: String) {
+        if (!FirebaseRepository.isConfigured(appContext)) {
+            _uiState.update {
+                it.copy(errorMessage = "Cloud service is not linked in this build yet. Add app/google-services.json and rebuild.")
+            }
+            return
+        }
         if (email.isBlank() || password.length < 6) {
             _uiState.update {
                 it.copy(errorMessage = "Enter a valid email and password (at least 6 characters).")
@@ -159,7 +154,7 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isAuthBusy = true, errorMessage = null) }
+            _uiState.update { it.copy(isAuthBusy = true, errorMessage = null, statusMessage = null) }
             runCatching {
                 FirebaseRepository.signUp(email, password, displayName)
             }.onSuccess {
@@ -172,18 +167,127 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun signInWithGoogle(activityContext: Context) {
+        if (!FirebaseRepository.isConfigured(appContext)) {
+            _uiState.update {
+                it.copy(errorMessage = "Cloud service is not linked in this build yet. Add app/google-services.json and rebuild.")
+            }
+            return
+        }
+        val webClientId = FirebaseRepository.getGoogleWebClientId(appContext)
+        if (webClientId.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(errorMessage = "Google Sign-In needs to be enabled in Firebase Console with your app's SHA-1 and updated google-services.json.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGoogleBusy = true, errorMessage = null, statusMessage = null) }
+            try {
+                val credentialManager = CredentialManager.create(activityContext)
+                val googleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
+
+                val result = credentialManager.getCredential(
+                    context = activityContext,
+                    request = request
+                )
+
+                val credential = result.credential
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                    FirebaseRepository.signInWithGoogle(googleCredential.idToken)
+                    _uiState.update { it.copy(isGoogleBusy = false) }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isGoogleBusy = false,
+                            errorMessage = "Unsupported credential returned by Google."
+                        )
+                    }
+                }
+            } catch (_: GetCredentialCancellationException) {
+                _uiState.update { it.copy(isGoogleBusy = false) }
+            } catch (_: NoCredentialException) {
+                _uiState.update {
+                    it.copy(
+                        isGoogleBusy = false,
+                        errorMessage = "No Google account found on this device."
+                    )
+                }
+            } catch (err: GetCredentialException) {
+                _uiState.update {
+                    it.copy(
+                        isGoogleBusy = false,
+                        errorMessage = err.localizedMessage ?: "Google sign-in failed."
+                    )
+                }
+            } catch (err: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isGoogleBusy = false,
+                        errorMessage = err.localizedMessage ?: "Google sign-in failed."
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendPasswordReset(email: String) {
+        if (!FirebaseRepository.isConfigured(appContext)) {
+            _uiState.update {
+                it.copy(errorMessage = "Cloud service is not linked in this build yet. Add app/google-services.json and rebuild.")
+            }
+            return
+        }
+        if (email.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Enter your email address first to reset your password.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAuthBusy = true, errorMessage = null, statusMessage = null) }
+            runCatching {
+                FirebaseRepository.sendPasswordReset(email)
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isAuthBusy = false,
+                        statusMessage = "Password reset link sent to ${email.trim()}."
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isAuthBusy = false,
+                        errorMessage = err.localizedMessage ?: "Could not send reset email."
+                    )
+                }
+            }
+        }
+    }
+
     fun signOut() {
-        if (!_uiState.value.isDemoMode) {
-            FirebaseRepository.signOut(appContext)
+        FirebaseRepository.signOut(appContext)
+        viewModelScope.launch {
+            runCatching {
+                CredentialManager.create(appContext)
+                    .clearCredentialState(ClearCredentialStateRequest())
+            }
         }
         WidgetStorage.clear(appContext)
         _uiState.update {
             it.copy(
-                isDemoMode = false,
                 isSignedIn = false,
                 profile = null,
                 friends = emptyList(),
-                moments = emptyList()
+                moments = emptyList(),
+                statusMessage = null,
+                errorMessage = null
             )
         }
     }
@@ -194,21 +298,6 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         val normalized = code.trim().uppercase()
         if (normalized.length < 4) {
             _uiState.update { it.copy(errorMessage = "Enter a valid invite code.") }
-            return
-        }
-
-        if (current.isDemoMode) {
-            val demoFriend = UserProfile(
-                uid = "demo_$normalized",
-                displayName = "Partner ($normalized)",
-                inviteCode = normalized
-            )
-            _uiState.update {
-                it.copy(
-                    friends = (it.friends + demoFriend).distinctBy { f -> f.inviteCode },
-                    statusMessage = "Paired locally with $normalized (connect Firebase for multi-phone sync)!"
-                )
-            }
             return
         }
 
@@ -238,47 +327,15 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         val current = _uiState.value
         val profile = current.profile ?: return
 
-        if (current.isDemoMode) {
-            viewModelScope.launch {
-                _uiState.update { it.copy(isSending = true, errorMessage = null) }
-                val momentId = UUID.randomUUID().toString()
-                val localUri = WidgetStorage.copyUriToDemoFile(appContext, imageUri, momentId)
-                if (localUri == null) {
-                    _uiState.update { it.copy(isSending = false, errorMessage = "Could not read photo.") }
-                    return@launch
-                }
-                val moment = Moment(
-                    id = momentId,
-                    senderId = profile.uid,
-                    senderName = profile.displayName,
-                    recipientIds = current.friends.map { it.uid },
-                    participantIds = listOf(profile.uid),
-                    imageUrl = localUri.toString(),
-                    caption = caption.trim().take(80),
-                    createdAt = System.currentTimeMillis()
-                )
-                runCatching { WidgetUpdater.updateFromMoment(appContext, moment) }
-                _uiState.update {
-                    it.copy(
-                        isSending = false,
-                        moments = listOf(moment) + it.moments,
-                        statusMessage = "Saved & updated your Home Screen Widget!"
-                    )
-                }
-                onSent()
-            }
-            return
-        }
-
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, errorMessage = null, statusMessage = null) }
             runCatching {
                 FirebaseRepository.sendMoment(appContext, imageUri, caption, profile)
             }.onSuccess {
                 val targetLabel = if (profile.friendIds.isEmpty()) {
-                    "Saved! Add a friend so they get it on their widget."
+                    "Saved! Add a friend in your circle so it shows on their widget."
                 } else {
-                    "Sent to ${profile.friendIds.size} friend(s)!"
+                    "Sent live to ${profile.friendIds.size} friend(s)!"
                 }
                 _uiState.update { it.copy(isSending = false, statusMessage = targetLabel) }
                 onSent()
@@ -305,18 +362,10 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshWidget() {
         viewModelScope.launch {
-            if (_uiState.value.isDemoMode) {
-                val first = _uiState.value.moments.firstOrNull()
-                if (first != null) {
-                    runCatching { WidgetUpdater.updateFromMoment(appContext, first) }
-                }
-                _uiState.update { it.copy(statusMessage = "Widget refreshed.") }
-                return@launch
-            }
             runCatching {
                 WidgetUpdater.refreshFromRemote(appContext)
             }.onSuccess {
-                _uiState.update { it.copy(statusMessage = "Widget synced.") }
+                _uiState.update { it.copy(statusMessage = "Widget synced over internet.") }
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(errorMessage = err.localizedMessage ?: "Widget refresh failed.")

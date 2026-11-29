@@ -2,9 +2,11 @@ package com.longlove.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +29,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runCatching { enableEdgeToEdge() }
+        runCatching {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            )
+        }
         requestNotificationPermissionIfNeeded()
 
         setContent {
@@ -35,12 +42,14 @@ class MainActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsState()
                 if (!uiState.isSignedIn) {
                     AuthScreen(
-                        isFirebaseConfigured = uiState.isFirebaseConfigured,
                         isBusy = uiState.isAuthBusy,
+                        isGoogleBusy = uiState.isGoogleBusy,
                         errorMessage = uiState.errorMessage,
+                        statusMessage = uiState.statusMessage,
                         onSignIn = viewModel::signIn,
                         onSignUp = viewModel::signUp,
-                        onEnterDemoMode = viewModel::enterDemoMode
+                        onGoogleSignIn = { viewModel.signInWithGoogle(this@MainActivity) },
+                        onForgotPassword = viewModel::sendPasswordReset
                     )
                 } else {
                     HomeScreen(
@@ -70,4 +79,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-

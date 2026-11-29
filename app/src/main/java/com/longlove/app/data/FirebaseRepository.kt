@@ -1,5 +1,6 @@
 package com.longlove.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,6 +11,7 @@ import androidx.exifinterface.media.ExifInterface
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -83,6 +85,33 @@ object FirebaseRepository {
         val profile = ensureUserProfile(user, user.displayName ?: "Lovebird")
         syncFcmToken()
         return profile
+    }
+
+    @SuppressLint("DiscouragedApi")
+    fun getGoogleWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId == 0) return null
+        return context.getString(resId).trim().takeIf { it.isNotBlank() }
+    }
+
+    suspend fun signInWithGoogle(idToken: String): UserProfile {
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        val result = auth().signInWithCredential(credential).await()
+        val user = result.user ?: error("Google sign-in failed.")
+        val fallbackName = user.displayName?.takeIf { it.isNotBlank() }
+            ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+            ?: "Lovebird"
+        val profile = ensureUserProfile(user, fallbackName)
+        syncFcmToken()
+        return profile
+    }
+
+    suspend fun sendPasswordReset(email: String) {
+        auth().sendPasswordResetEmail(email.trim()).await()
     }
 
     fun signOut(context: Context) {

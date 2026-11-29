@@ -26,10 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -39,39 +42,48 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-val BgDark = Color(0xFF05050D)
-val SurfaceGlass = Color(0x72111428)
-val SurfaceElevatedGlass = Color(0x941A1F3D)
-val NeonCyan = Color(0xFF22D3EE)
-val NeonViolet = Color(0xFF8B5CF6)
-val NeonPink = Color(0xFFFF2E93)
-val NeonCoral = Color(0xFFFF5F6D)
-val GlassBorder = Color(0x36FFFFFF)
-val TextPrimary = Color(0xFFF8FAFF)
-val TextSecondary = Color(0xFFA6AEC9)
+val BgDark = Color(0xFF07060C)
+val BgElevated = Color(0xFF100E1A)
+val SurfaceGlass = Color(0xCC151221)
+val SurfaceElevatedGlass = Color(0xE61F1A2F)
 
-val NeonGradientBrush = Brush.linearGradient(
-    colors = listOf(NeonPink, NeonViolet, NeonCyan)
+val RosePrimary = Color(0xFFFF477E)
+val CoralAccent = Color(0xFFFF7A6B)
+val ChampagneGold = Color(0xFFFFC299)
+val VioletGlow = Color(0xFF7C3AED)
+val MintLive = Color(0xFF34D399)
+
+// Aliases kept clean for consistent usage
+val NeonPink = RosePrimary
+val NeonCyan = ChampagneGold
+val NeonViolet = VioletGlow
+
+val GlassBorder = Color(0x26FFFFFF)
+val GlassBorderStrong = Color(0x3DFFFFFF)
+val TextPrimary = Color(0xFFFDFBFF)
+val TextSecondary = Color(0xFFB3ABC4)
+val TextMuted = Color(0xFF7D7591)
+
+val RoseCoralGradientBrush = Brush.linearGradient(
+    colors = listOf(Color(0xFFFF2E6A), Color(0xFFFF5C77), Color(0xFFFF886E))
 )
+
+val NeonGradientBrush = RoseCoralGradientBrush
 
 val LogoCoralGradientBrush = Brush.linearGradient(
-    colors = listOf(Color(0xFFFFD8DC), Color(0xFFFF7A85), Color(0xFFFF2F45))
+    colors = listOf(Color(0xFFFFB8C6), Color(0xFFFF5C77), Color(0xFFFF2E55))
 )
 
-val NeonBorderBrush = Brush.linearGradient(
-    colors = listOf(
-        Color(0xCCFF2E93),
-        Color(0xAA8B5CF6),
-        Color(0xCC22D3EE)
-    )
+val SubtleGlassStrokeBrush = Brush.verticalGradient(
+    colors = listOf(Color(0x40FFFFFF), Color(0x12FFFFFF))
 )
 
 private val LongLoveColorScheme = darkColorScheme(
-    primary = NeonPink,
+    primary = RosePrimary,
     onPrimary = TextPrimary,
-    secondary = NeonCyan,
+    secondary = CoralAccent,
     onSecondary = BgDark,
-    tertiary = NeonViolet,
+    tertiary = VioletGlow,
     background = BgDark,
     onBackground = TextPrimary,
     surface = SurfaceGlass,
@@ -81,18 +93,22 @@ private val LongLoveColorScheme = darkColorScheme(
 )
 
 @Composable
-fun neonTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+fun velvetTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary,
-    focusedContainerColor = Color(0x66090B1A),
-    unfocusedContainerColor = Color(0x4D090B1A),
-    focusedBorderColor = NeonCyan,
+    focusedContainerColor = Color(0xAA0C0A14),
+    unfocusedContainerColor = Color(0x800C0A14),
+    focusedBorderColor = RosePrimary,
     unfocusedBorderColor = GlassBorder,
-    focusedLabelColor = NeonCyan,
+    focusedLabelColor = CoralAccent,
     unfocusedLabelColor = TextSecondary,
-    focusedPlaceholderColor = TextSecondary,
-    unfocusedPlaceholderColor = TextSecondary,
-    cursorColor = NeonPink
+    focusedLeadingIconColor = CoralAccent,
+    unfocusedLeadingIconColor = TextMuted,
+    focusedTrailingIconColor = TextPrimary,
+    unfocusedTrailingIconColor = TextMuted,
+    focusedPlaceholderColor = TextMuted,
+    unfocusedPlaceholderColor = TextMuted,
+    cursorColor = RosePrimary
 )
 
 @Composable
@@ -103,9 +119,15 @@ fun LongLoveLogoMark(
     Box(
         modifier = Modifier
             .size(size)
+            .shadow(
+                elevation = 20.dp,
+                shape = RoundedCornerShape(cornerRadius),
+                ambientColor = RosePrimary,
+                spotColor = CoralAccent
+            )
             .clip(RoundedCornerShape(cornerRadius))
             .background(LogoCoralGradientBrush)
-            .border(1.5.dp, Color(0x55FFFFFF), RoundedCornerShape(cornerRadius)),
+            .border(1.2.dp, Color(0x66FFFFFF), RoundedCornerShape(cornerRadius)),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -113,22 +135,81 @@ fun LongLoveLogoMark(
             contentDescription = "LongLove Logo",
             modifier = Modifier
                 .fillMaxSize()
-                .padding(size * 0.16f)
+                .padding(size * 0.17f)
         )
     }
 }
 
 @Composable
-fun Modifier.animatedNeonBorder(
+fun GoogleGIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val strokeWidth = size.minDimension * 0.21f
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val topLeft = Offset(inset, inset)
+
+        // Red (top)
+        drawArc(
+            color = Color(0xFFEA4335),
+            startAngle = -145f,
+            sweepAngle = 100f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+        )
+        // Yellow (left)
+        drawArc(
+            color = Color(0xFFFBBC05),
+            startAngle = 140f,
+            sweepAngle = 75f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+        )
+        // Green (bottom)
+        drawArc(
+            color = Color(0xFF34A853),
+            startAngle = 45f,
+            sweepAngle = 98f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+        )
+        // Blue (right arc)
+        drawArc(
+            color = Color(0xFF4285F4),
+            startAngle = -8f,
+            sweepAngle = 58f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+        )
+        // Blue horizontal bar
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(size.width * 0.50f, size.height * 0.50f),
+            end = Offset(size.width - inset * 0.6f, size.height * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Butt
+        )
+    }
+}
+
+@Composable
+fun Modifier.animatedRoseBorder(
     cornerRadius: Dp = 28.dp,
-    strokeWidth: Dp = 1.6.dp
+    strokeWidth: Dp = 1.2.dp
 ): Modifier {
-    val transition = rememberInfiniteTransition(label = "neonBorderFlow")
+    val transition = rememberInfiniteTransition(label = "roseBorderFlow")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5500, easing = LinearEasing),
+            animation = tween(durationMillis = 8000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "borderPhase"
@@ -138,8 +219,8 @@ fun Modifier.animatedNeonBorder(
         val radiusPx = cornerRadius.toPx()
         val strokePx = strokeWidth.toPx()
         val start = Offset(
-            x = size.width * (0.5f + 0.55f * cos(phase)),
-            y = size.height * (0.5f + 0.55f * sin(phase))
+            x = size.width * (0.5f + 0.5f * cos(phase)),
+            y = size.height * (0.5f + 0.5f * sin(phase))
         )
         val end = Offset(
             x = size.width - start.x,
@@ -148,10 +229,10 @@ fun Modifier.animatedNeonBorder(
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    NeonPink,
-                    NeonViolet,
-                    NeonCyan,
-                    Color(0x33FFFFFF)
+                    Color(0x99FF477E),
+                    Color(0x55FF886E),
+                    Color(0x28FFFFFF),
+                    Color(0x667C3AED)
                 ),
                 start = start,
                 end = end
@@ -167,15 +248,15 @@ fun NeonBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "movingNeonLights")
+    val transition = rememberInfiniteTransition(label = "velvetAuraLights")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16_000, easing = LinearEasing),
+            animation = tween(durationMillis = 20_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "neonPhase"
+        label = "auraPhase"
     )
 
     Box(
@@ -188,49 +269,49 @@ fun NeonBackdrop(
             val h = size.height
             if (w <= 1f || h <= 1f) return@Canvas
 
-            val pinkRadius = (w * 0.72f).coerceAtLeast(1f)
-            val cyanRadius = (w * 0.68f).coerceAtLeast(1f)
-            val violetRadius = (w * 0.66f).coerceAtLeast(1f)
+            val roseRadius = (w * 0.85f).coerceAtLeast(1f)
+            val plumRadius = (w * 0.78f).coerceAtLeast(1f)
+            val coralRadius = (w * 0.72f).coerceAtLeast(1f)
 
-            val pinkCenter = Offset(
-                x = w * (0.26f + 0.24f * cos(phase)),
-                y = h * (0.16f + 0.12f * sin(phase))
+            val roseCenter = Offset(
+                x = w * (0.28f + 0.16f * cos(phase)),
+                y = h * (0.14f + 0.08f * sin(phase))
             )
-            val cyanCenter = Offset(
-                x = w * (0.76f + 0.20f * sin(phase * 1.1f)),
-                y = h * (0.78f + 0.12f * cos(phase))
+            val plumCenter = Offset(
+                x = w * (0.82f + 0.14f * sin(phase)),
+                y = h * (0.46f + 0.12f * cos(phase))
             )
-            val violetCenter = Offset(
-                x = w * (0.48f + 0.22f * cos(phase + 2.1f)),
-                y = h * (0.48f + 0.18f * sin(phase + 2.1f))
+            val coralCenter = Offset(
+                x = w * (0.26f + 0.18f * cos(phase + 2.2f)),
+                y = h * (0.86f + 0.08f * sin(phase + 2.2f))
             )
 
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x52FF2E93), Color.Transparent),
-                    center = pinkCenter,
-                    radius = pinkRadius
+                    colors = listOf(Color(0x45FF3366), Color.Transparent),
+                    center = roseCenter,
+                    radius = roseRadius
                 ),
-                radius = pinkRadius,
-                center = pinkCenter
+                radius = roseRadius,
+                center = roseCenter
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x4D22D3EE), Color.Transparent),
-                    center = cyanCenter,
-                    radius = cyanRadius
+                    colors = listOf(Color(0x3B6D28D9), Color.Transparent),
+                    center = plumCenter,
+                    radius = plumRadius
                 ),
-                radius = cyanRadius,
-                center = cyanCenter
+                radius = plumRadius,
+                center = plumCenter
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x478B5CF6), Color.Transparent),
-                    center = violetCenter,
-                    radius = violetRadius
+                    colors = listOf(Color(0x36FF7A59), Color.Transparent),
+                    center = coralCenter,
+                    radius = coralRadius
                 ),
-                radius = violetRadius,
-                center = violetCenter
+                radius = coralRadius,
+                center = coralCenter
             )
         }
         content()

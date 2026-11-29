@@ -43,6 +43,17 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/longlove-upload.jks"
           fi
 
+      - name: Determine Release Version
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" == v* ]]; then
+            VER="${TAG#v}"
+          else
+            VER="1.1"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
       - name: Build Release or Debug Artifacts
         env:
           LONGLOVE_STORE_FILE: ${{ secrets.KEYSTORE_BASE64 != '' && format('{0}/longlove-upload.jks', runner.temp) || '' }}
@@ -51,23 +62,24 @@ jobs:
           LONGLOVE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p release-assets
+          VER="${{ steps.meta.outputs.version }}"
           if [ -n "$LONGLOVE_STORE_FILE" ]; then
             gradle assembleRelease bundleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk release-assets/LongLove-1.0.apk
-            cp app/build/outputs/bundle/release/app-release.aab release-assets/LongLove-1.0.aab
+            cp app/build/outputs/apk/release/app-release.apk "release-assets/LongLove-${VER}.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "release-assets/LongLove-${VER}.aab"
           else
             gradle assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk release-assets/LongLove-1.0.apk
+            cp app/build/outputs/apk/debug/app-debug.apk "release-assets/LongLove-${VER}.apk"
           fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
-          name: LongLove 1.0
+          tag_name: ${{ github.ref_name == 'main' && 'v1.1' || github.ref_name }}
+          name: LongLove ${{ steps.meta.outputs.version }}
           body: |
-            ## LongLove 1.0 (Android)
-            - Download and install **`LongLove-1.0.apk`** on Android 7.0+ (`minSdk 24`).
-            - Tap **Try on Phone Now (Offline Demo Mode)** to test the Liquid Aurora moving neon lights UI, CameraX, and Jetpack Glance home-screen widget immediately, or configure Firebase (`google-services.json`) for multi-phone live sync.
+            ## LongLove ${{ steps.meta.outputs.version }} (Android)
+            - Download and install **`LongLove-${{ steps.meta.outputs.version }}.apk`** on Android 7.0+ (`minSdk 24`).
+            - Redesigned Velvet Rose & Coral glass UI with **Google Sign-In / Register** and **Email & Password** cloud sync.
           files: release-assets/*
           make_latest: true

@@ -66,7 +66,7 @@ private fun LongLoveWidgetContent(
         modifier = GlanceModifier
             .fillMaxSize()
             .cornerRadius(24.dp)
-            .background(Color(0x9910142C))
+            .background(Color(0xDD12101C))
             .clickable(actionStartActivity<MainActivity>()),
         contentAlignment = Alignment.Center
     ) {
@@ -89,7 +89,7 @@ private fun LongLoveWidgetContent(
                     modifier = GlanceModifier
                         .size(30.dp)
                         .cornerRadius(15.dp)
-                        .background(Color(0x77090C1C))
+                        .background(Color(0x9912101C))
                         .clickable(actionRunCallback<RefreshWidgetAction>()),
                     contentAlignment = Alignment.Center
                 ) {
@@ -112,7 +112,7 @@ private fun LongLoveWidgetContent(
                     modifier = GlanceModifier
                         .fillMaxWidth()
                         .cornerRadius(16.dp)
-                        .background(Color(0x880B0F24))
+                        .background(Color(0xB312101C))
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Row(
@@ -122,7 +122,7 @@ private fun LongLoveWidgetContent(
                         Text(
                             text = snapshot.senderName.ifBlank { "LongLove" },
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFF00F5D4)),
+                                color = ColorProvider(Color(0xFFFFC299)),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             ),
@@ -163,7 +163,7 @@ private fun LongLoveWidgetContent(
                 Text(
                     text = "LongLove",
                     style = TextStyle(
-                        color = ColorProvider(Color(0xFF00F5D4)),
+                        color = ColorProvider(Color(0xFFFF5C77)),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )

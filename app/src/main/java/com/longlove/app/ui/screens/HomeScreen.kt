@@ -35,11 +35,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AddToHomeScreen
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Group
@@ -76,6 +78,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,17 +88,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.longlove.app.model.Moment
 import com.longlove.app.ui.LongLoveUiState
+import com.longlove.app.ui.theme.ChampagneGold
+import com.longlove.app.ui.theme.CoralAccent
 import com.longlove.app.ui.theme.GlassBorder
+import com.longlove.app.ui.theme.GlassBorderStrong
 import com.longlove.app.ui.theme.LongLoveLogoMark
+import com.longlove.app.ui.theme.MintLive
 import com.longlove.app.ui.theme.NeonBackdrop
-import com.longlove.app.ui.theme.NeonCyan
-import com.longlove.app.ui.theme.NeonGradientBrush
-import com.longlove.app.ui.theme.NeonPink
+import com.longlove.app.ui.theme.RoseCoralGradientBrush
+import com.longlove.app.ui.theme.RosePrimary
 import com.longlove.app.ui.theme.SurfaceElevatedGlass
 import com.longlove.app.ui.theme.SurfaceGlass
+import com.longlove.app.ui.theme.TextMuted
+import com.longlove.app.ui.theme.TextPrimary
 import com.longlove.app.ui.theme.TextSecondary
-import com.longlove.app.ui.theme.animatedNeonBorder
-import com.longlove.app.ui.theme.neonTextFieldColors
+import com.longlove.app.ui.theme.animatedRoseBorder
+import com.longlove.app.ui.theme.velvetTextFieldColors
 import java.io.File
 
 @Composable
@@ -155,8 +164,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 item {
                     TopHeaderBar(
@@ -174,6 +183,7 @@ fun HomeScreen(
                         CapturedPhotoComposer(
                             photoUri = capturedUri!!,
                             caption = caption,
+                            friendCount = uiState.friends.size,
                             isSending = uiState.isSending,
                             onCaptionChange = { caption = it.take(80) },
                             onRetake = {
@@ -192,6 +202,7 @@ fun HomeScreen(
                             hasCameraPermission = hasCameraPermission,
                             lensFacing = lensFacing,
                             flashEnabled = flashEnabled,
+                            friendCount = uiState.friends.size,
                             onRequestCamera = {
                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                             },
@@ -208,54 +219,61 @@ fun HomeScreen(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
-                            onPhotoCaptured = { uri -> capturedUri = uri }
+                            onPhotoCaptured = { uri -> capturedUri = uri },
+                            onOpenCircle = { showFriendsSheet = true }
                         )
                     }
                 }
 
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Recent Moments",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            if (uiState.moments.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(SurfaceElevatedGlass)
+                                        .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "${uiState.moments.size}",
+                                        color = CoralAccent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            text = "Recent Moments",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Tap any card to pin on widget",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            text = "Tap card to pin",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextMuted
                         )
                     }
                 }
 
                 if (uiState.moments.isEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
-                            shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "No moments yet",
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Snap a photo above or tap your circle pill at the top to pair with your partner.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
+                        EmptyMomentsCard(
+                            friendCount = uiState.friends.size,
+                            onPairClick = { showFriendsSheet = true }
+                        )
                     }
                 } else {
                     items(uiState.moments, key = { it.id }) { moment ->
@@ -265,6 +283,10 @@ fun HomeScreen(
                             onShowOnWidget = { onSetMomentOnWidget(moment) }
                         )
                     }
+                }
+
+                item {
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }
@@ -302,61 +324,95 @@ private fun TopHeaderBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
         ) {
-            LongLoveLogoMark(size = 34.dp, cornerRadius = 11.dp)
+            LongLoveLogoMark(size = 36.dp, cornerRadius = 11.dp)
 
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                    .border(1.dp, GlassBorderStrong, RoundedCornerShape(50))
                     .clickable(onClick = onFriendsClick)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (friendCount > 0) MintLive else CoralAccent)
+                )
+                Spacer(modifier = Modifier.width(7.dp))
                 Icon(
                     imageVector = Icons.Rounded.Group,
-                    contentDescription = "Friends",
-                    tint = NeonCyan,
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = "Circle",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = buildString {
-                        append(if (friendCount == 0) "Add Friend" else "$friendCount Friends")
+                        append(if (friendCount == 0) "Pair" else "$friendCount")
                         if (inviteCode.isNotBlank()) append(" • $inviteCode")
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPinWidget, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.AddToHomeScreen,
-                    contentDescription = "Add Home Screen Widget",
-                    tint = NeonCyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(onClick = onRefreshWidget, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Refresh Widget",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(onClick = onSignOut, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                    contentDescription = "Sign Out",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            HeaderIconPill(
+                icon = Icons.AutoMirrored.Rounded.AddToHomeScreen,
+                contentDescription = "Add Home Screen Widget",
+                tint = ChampagneGold,
+                onClick = onPinWidget
+            )
+            HeaderIconPill(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Sync Widget",
+                tint = TextPrimary,
+                onClick = onRefreshWidget
+            )
+            HeaderIconPill(
+                icon = Icons.AutoMirrored.Rounded.Logout,
+                contentDescription = "Sign Out",
+                tint = TextSecondary,
+                onClick = onSignOut
+            )
         }
+    }
+}
+
+@Composable
+private fun HeaderIconPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(SurfaceElevatedGlass)
+            .border(1.dp, GlassBorder, CircleShape)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -365,11 +421,13 @@ private fun CameraSnapCard(
     hasCameraPermission: Boolean,
     lensFacing: Int,
     flashEnabled: Boolean,
+    friendCount: Int,
     onRequestCamera: () -> Unit,
     onToggleCamera: () -> Unit,
     onToggleFlash: () -> Unit,
     onOpenGallery: () -> Unit,
-    onPhotoCaptured: (Uri) -> Unit
+    onPhotoCaptured: (Uri) -> Unit,
+    onOpenCircle: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -390,15 +448,15 @@ private fun CameraSnapCard(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(36.dp))
+                .clip(RoundedCornerShape(34.dp))
                 .background(SurfaceGlass)
-                .animatedNeonBorder(cornerRadius = 36.dp, strokeWidth = 2.dp),
+                .animatedRoseBorder(cornerRadius = 34.dp, strokeWidth = 1.6.dp),
             contentAlignment = Alignment.Center
         ) {
             if (hasCameraPermission) {
@@ -442,6 +500,7 @@ private fun CameraSnapCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
+                // Top viewfinder overlay controls
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -455,13 +514,13 @@ private fun CameraSnapCard(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color(0x88090B1A))
+                            .background(Color(0x8C080610))
                             .border(1.dp, GlassBorder, CircleShape)
                     ) {
                         Icon(
                             imageVector = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
                             contentDescription = "Toggle flash",
-                            tint = if (flashEnabled) NeonCyan else Color.White,
+                            tint = if (flashEnabled) ChampagneGold else Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -469,35 +528,60 @@ private fun CameraSnapCard(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0x88090B1A))
+                            .background(Color(0x8C080610))
                             .border(1.dp, GlassBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .clickable(onClick = onOpenCircle)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(NeonPink)
+                                .background(if (friendCount > 0) MintLive else RosePrimary)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "LIVE",
+                            text = if (friendCount > 0) "LIVE • $friendCount IN CIRCLE" else "TAP TO PAIR CIRCLE",
                             color = Color.White,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
                     }
                 }
             } else {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(SurfaceElevatedGlass)
+                            .border(1.dp, GlassBorderStrong, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CameraAlt,
+                            contentDescription = null,
+                            tint = CoralAccent,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                     Text(
-                        text = "Enable camera to snap live moments for their home screen",
-                        color = TextSecondary
+                        text = "Snap live moments",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Allow camera access to capture and send photos straight to your partner's home screen.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
                     )
                     Button(
                         onClick = onRequestCamera,
@@ -508,19 +592,21 @@ private fun CameraSnapCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(NeonGradientBrush)
-                                .padding(horizontal = 22.dp, vertical = 12.dp)
+                                .background(RoseCoralGradientBrush)
+                                .padding(horizontal = 24.dp, vertical = 12.dp)
                         ) {
-                            Text("Enable Camera", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            Text("Enable Camera", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
 
-        // Camera controls row (Gallery | Neon Shutter | Flip)
+        // Camera controls row (Gallery | Shutter | Flip)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -530,16 +616,21 @@ private fun CameraSnapCard(
                     .size(54.dp)
                     .clip(CircleShape)
                     .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorder, CircleShape)
+                    .border(1.dp, GlassBorderStrong, CircleShape)
             ) {
-                Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Pick from gallery", tint = NeonCyan)
+                Icon(
+                    Icons.Rounded.PhotoLibrary,
+                    contentDescription = "Pick from gallery",
+                    tint = ChampagneGold,
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
             Box(
                 modifier = Modifier
                     .size(82.dp)
                     .clip(CircleShape)
-                    .border(4.dp, NeonGradientBrush, CircleShape)
+                    .border(3.5.dp, RoseCoralGradientBrush, CircleShape)
                     .padding(7.dp)
                     .clip(CircleShape)
                     .background(if (hasCameraPermission) Color.White else SurfaceElevatedGlass)
@@ -555,7 +646,7 @@ private fun CameraSnapCard(
                                 }
 
                                 override fun onError(exception: ImageCaptureException) {
-                                    // Handled gracefully by keeping camera open
+                                    // Keep viewfinder ready
                                 }
                             }
                         )
@@ -569,9 +660,14 @@ private fun CameraSnapCard(
                     .size(54.dp)
                     .clip(CircleShape)
                     .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorder, CircleShape)
+                    .border(1.dp, GlassBorderStrong, CircleShape)
             ) {
-                Icon(Icons.Rounded.Cameraswitch, contentDescription = "Switch camera", tint = NeonPink)
+                Icon(
+                    Icons.Rounded.Cameraswitch,
+                    contentDescription = "Switch camera",
+                    tint = CoralAccent,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }
@@ -581,6 +677,7 @@ private fun CameraSnapCard(
 private fun CapturedPhotoComposer(
     photoUri: Uri,
     caption: String,
+    friendCount: Int,
     isSending: Boolean,
     onCaptionChange: (String) -> Unit,
     onRetake: () -> Unit,
@@ -588,15 +685,15 @@ private fun CapturedPhotoComposer(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(36.dp))
+                .clip(RoundedCornerShape(34.dp))
                 .background(SurfaceGlass)
-                .animatedNeonBorder(cornerRadius = 36.dp, strokeWidth = 2.dp)
+                .animatedRoseBorder(cornerRadius = 34.dp, strokeWidth = 1.6.dp)
         ) {
             AsyncImage(
                 model = photoUri,
@@ -611,21 +708,39 @@ private fun CapturedPhotoComposer(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(14.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color(0x88090B1A))
+                    .background(Color(0x99080610))
                     .border(1.dp, GlassBorder, CircleShape)
             ) {
                 Icon(Icons.Rounded.Close, contentDescription = "Retake", tint = Color.White)
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x99080610))
+                    .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (friendCount > 0) "To $friendCount in circle" else "Ready to save",
+                    color = TextPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
 
         OutlinedTextField(
             value = caption,
             onValueChange = onCaptionChange,
-            placeholder = { Text("Add a caption...") },
+            placeholder = { Text("Add a sweet note...") },
             singleLine = true,
             enabled = !isSending,
-            colors = neonTextFieldColors(),
+            colors = velvetTextFieldColors(),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         )
@@ -642,7 +757,7 @@ private fun CapturedPhotoComposer(
                     .weight(1f)
                     .height(52.dp)
             ) {
-                Text("Retake")
+                Text("Retake", color = TextPrimary, fontWeight = FontWeight.SemiBold)
             }
 
             Button(
@@ -659,7 +774,7 @@ private fun CapturedPhotoComposer(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(NeonGradientBrush),
+                        .background(RoseCoralGradientBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSending) {
@@ -670,10 +785,97 @@ private fun CapturedPhotoComposer(
                         )
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = Color.White)
+                            Icon(
+                                Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send to Widget", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                "Send Live",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyMomentsCard(
+    friendCount: Int,
+    onPairClick: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
+        shape = RoundedCornerShape(26.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(SurfaceElevatedGlass)
+                    .border(1.dp, GlassBorderStrong, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    tint = RosePrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Text(
+                text = "No moments yet",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary
+            )
+            Text(
+                text = if (friendCount == 0) {
+                    "Pair with your partner or close friends using your 6-character code, then snap your first live photo."
+                } else {
+                    "Snap a photo above to send it straight to your circle's home screen widget."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                textAlign = TextAlign.Center
+            )
+            if (friendCount == 0) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Button(
+                    onClick = onPairClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(RoseCoralGradientBrush)
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "Open Circle & Invite Code",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }
@@ -689,16 +891,16 @@ private fun MomentHistoryCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceGlass),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(28.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .animatedNeonBorder(cornerRadius = 26.dp, strokeWidth = 1.2.dp)
+            .border(1.dp, GlassBorderStrong, RoundedCornerShape(28.dp))
             .clickable(onClick = onShowOnWidget)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.1f)
+                .aspectRatio(1.05f)
         ) {
             val imageModel: Any = remember(moment.imageUrl) {
                 if (moment.imageUrl.startsWith("data:image/") && moment.imageUrl.contains("base64,")) {
@@ -714,60 +916,107 @@ private fun MomentHistoryCard(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Floating frosted glass footer pill
+            // Bottom gradient scrim for legible captions
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(140.dp)
                     .align(Alignment.BottomCenter)
-                    .padding(12.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0x9E090B1A))
-                    .border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xDC07060C))
+                        )
+                    )
+            )
+
+            // Floating frosted metadata footer
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isMine) "You" else moment.senderName,
-                            color = if (isMine) NeonPink else NeonCyan,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (moment.caption.isNotBlank()) {
-                            Text(
-                                text = moment.caption,
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        Text(
-                            text = DateUtils.getRelativeTimeSpanString(
-                                moment.createdAt,
-                                System.currentTimeMillis(),
-                                DateUtils.MINUTE_IN_MILLIS
-                            ).toString(),
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
+                    val senderDisplay = if (isMine) "You" else moment.senderName.ifBlank { "Partner" }
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(NeonPink, NeonCyan))),
+                            .background(RoseCoralGradientBrush),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Widgets,
-                            contentDescription = "Show on widget",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = senderDisplay.firstOrNull()?.uppercase() ?: "L",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
                         )
                     }
+
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = senderDisplay,
+                                color = if (isMine) CoralAccent else ChampagneGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = "• ${
+                                    DateUtils.getRelativeTimeSpanString(
+                                        moment.createdAt,
+                                        System.currentTimeMillis(),
+                                        DateUtils.MINUTE_IN_MILLIS
+                                    )
+                                }",
+                                color = TextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (moment.caption.isNotBlank()) {
+                            Text(
+                                text = moment.caption,
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99151221))
+                        .border(1.dp, GlassBorderStrong, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Widgets,
+                        contentDescription = "Pin to widget",
+                        tint = ChampagneGold,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "Pin",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

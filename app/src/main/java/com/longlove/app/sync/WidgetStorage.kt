@@ -78,17 +78,6 @@ object WidgetStorage {
             true
         }
 
-    fun copyUriToDemoFile(context: Context, sourceUri: Uri, momentId: String): Uri? {
-        return runCatching {
-            val dir = File(context.filesDir, "demo_moments").apply { mkdirs() }
-            val dest = File(dir, "$momentId.jpg")
-            val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                ?: return null
-            if (!saveBytesAsScaledJpeg(bytes, dest)) return null
-            Uri.fromFile(dest)
-        }.getOrNull()
-    }
-
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         File(context.filesDir, WIDGET_IMAGE_FILENAME).delete()
