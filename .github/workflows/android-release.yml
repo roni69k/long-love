@@ -62,13 +62,14 @@ jobs:
           LONGLOVE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p release-assets
+          chmod +x gradlew
           VER="${{ steps.meta.outputs.version }}"
           if [ -n "$LONGLOVE_STORE_FILE" ]; then
-            gradle assembleRelease bundleRelease --no-daemon
+            ./gradlew assembleRelease bundleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk "release-assets/LongLove-${VER}.apk"
             cp app/build/outputs/bundle/release/app-release.aab "release-assets/LongLove-${VER}.aab"
           else
-            gradle assembleDebug --no-daemon
+            ./gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk "release-assets/LongLove-${VER}.apk"
           fi
 
