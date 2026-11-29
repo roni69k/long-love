@@ -1,4 +1,4 @@
-# LongLove for Android
+# LongLove 💖
 
 💗 **LongLove** is a native Android Locket-style photo widget app built with **Kotlin**, **Jetpack Compose**, **CameraX**, **Jetpack Glance**, and **Firebase** — compatible with **Android 7.0 (API 24) and newer**.
 
