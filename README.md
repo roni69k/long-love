@@ -1,8 +1,130 @@
 # LongLove 💖
 
-💗 **LongLove** is a native Android Locket-style photo widget app built with **Kotlin**, **Jetpack Compose**, **CameraX**, **Jetpack Glance**, and **Firebase** — compatible with **Android 10 (API 29) and newer**.
+<div align="center">
 
-Snap live photos and send them straight to your partner's or close friends' Android home-screen widget over the internet.
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:ff477e,100:ffb6c1&height=220&section=header&text=Long%20Love&fontSize=75&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Little%20moments.%20Endless%20love.&descAlignY=60"/>
+
+<img src="https://readme-typing-svg.demolab.com?font=Poppins&weight=600&size=22&pause=1000&color=FF477E&center=true&vCenter=true&width=450&lines=Distance+means+nothing;Stay+connected+with+your+love;Every+little+moment+matters" />
+
+<br/>
+
+![Status](https://img.shields.io/badge/STATUS-IN_DEVELOPMENT-FF477E?style=for-the-badge)
+![Platform](https://img.shields.io/badge/PLATFORM-MOBILE-FF85A1?style=for-the-badge)
+![License](https://img.shields.io/badge/LICENSE-PROPRIETARY-292129?style=for-the-badge)
+
+### 💗 Bringing hearts closer, one photo at a time.
+
+[About](#-about) •
+[Features](#-features) •
+[Roadmap](#-roadmap) •
+[License](#-license)
+
+</div>
+
+---
+
+## 💗 About
+
+**Long Love** is a private photo-sharing application
+designed for couples and loved ones.
+
+Share your everyday moments directly to your
+partner's home screen, no matter the distance.
+
+> No followers. No public feeds. Just love.
+
+---
+
+## ✨ Features
+
+| Feature | Description |
+| :--- | :--- |
+| 📸 Live Photos | Share spontaneous moments |
+| 💌 Love Widget | Photos on your home screen |
+| 💑 Couple Mode | Your own private space |
+| 🔥 Love Streaks | Stay connected every day |
+| 💬 Reactions | Express your emotions |
+| 🖼️ Memories | Revisit beautiful moments |
+| 💝 Love Notes | Send private messages |
+| 📅 Anniversary | Celebrate your milestones |
+| 🌙 Dark Mode | A beautiful night experience |
+
+All features are currently planned or in development.
+
+---
+
+## 🛠️ Proposed Tech Stack
+
+<div align="center">
+
+<img src="https://skillicons.dev/icons?i=react,ts,firebase,androidstudio,git,github,figma,vscode&perline=8"/>
+
+</div>
+
+---
+
+## 📱 App Preview
+
+<div align="center">
+
+### Coming Soon...
+
+*Something beautiful is being built.*
+
+</div>
+
+---
+
+## 🚀 Roadmap
+
+- [ ] UI/UX Design
+- [ ] Authentication
+- [ ] Partner Connection
+- [ ] Real-time Photo Sharing
+- [ ] Home Screen Widgets
+- [ ] Memory Timeline
+- [ ] Love Streaks
+- [ ] Push Notifications
+- [ ] Beta Testing
+- [ ] Play Store Launch
+
+---
+
+## 📊 Repository Activity
+
+<div align="center">
+
+![Last Commit](https://img.shields.io/github/last-commit/roni69k/long-love?style=for-the-badge&color=ff477e)
+
+![Repo Size](https://img.shields.io/github/repo-size/roni69k/long-love?style=for-the-badge&color=ff85a1)
+
+![Stars](https://img.shields.io/github/stars/roni69k/long-love?style=for-the-badge&color=ff477e)
+
+</div>
+
+---
+
+## 🔐 License
+
+Copyright © 2026 Long Love.
+All rights reserved.
+
+Unauthorized use, reproduction or distribution
+of the original source code is prohibited.
+
+---
+
+<div align="center">
+
+### 💗 Made for hearts that belong together.
+
+**LONG LOVE © 2026**
+
+Made with ❤️ in India.
+
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:ff477e,100:ffb6c1&height=120&section=footer"/>
+
+</div>
 
 ## Download on Android
 1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.1.2.apk`.
