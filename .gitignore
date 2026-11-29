@@ -9,6 +9,8 @@
 .externalNativeBuild
 .cxx
 app/google-services.json
+*.jks
+*.keystore
 firebase/functions/node_modules
 web/data/
 
