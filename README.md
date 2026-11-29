@@ -12,7 +12,6 @@
 ![Platform](https://img.shields.io/badge/PLATFORM-MOBILE-FF85A1?style=for-the-badge)
 ![License](https://img.shields.io/badge/LICENSE-PROPRIETARY-292129?style=for-the-badge)
 
-### 💗 Bringing hearts closer, one photo at a time.
 
 [About](#-about) •
 [Features](#-features) •
