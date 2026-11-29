@@ -20,9 +20,10 @@ Snap live photos and send them straight to your partner's or close friends' Andr
 - **Wide Android Compatibility**: Supports Android 7.0 (`minSdk = 24`) up to Android 16+ (`targetSdk = 36`, `compileSdk = 37`).
 
 ## Project Structure
-- `app/` — Native Android app (Kotlin, Jetpack Compose, CameraX, Jetpack Glance, Firebase)
+- `app/` — Native Android app (Kotlin, Jetpack Compose, CameraX, Jetpack Glance, Firebase, Release Signing)
 - `firebase/` — Firestore security rules, Storage rules, and `onMomentCreated` Cloud Function for instant FCM widget pushes
-- `.github/workflows/android-release.yml` — Automated Android APK build & GitHub Releases workflow
+- `.github/workflows/android-release.yml` — Automated Android APK & Play Store `.aab` GitHub Releases workflow
+- `PRIVACY_POLICY.md` & `LICENSE` — Privacy Policy (for Google Play Console) and MIT License
 - `web/` — Optional standalone browser preview / SQLite prototype
 
 ## Connecting Multi-Phone Cloud Sync (Firebase)

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -8,6 +10,29 @@ if (file("google-services.json").exists()) {
 } else {
     logger.warn("app/google-services.json not found. Add your Firebase config before running auth/sync.")
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun releaseConfigValue(propKey: String, envKey: String): String {
+    return System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+        ?: ""
+}
+
+val releaseStorePath = releaseConfigValue("release.storeFile", "LONGLOVE_STORE_FILE")
+val releaseStorePassword = releaseConfigValue("release.storePassword", "LONGLOVE_STORE_PASSWORD")
+val releaseKeyAlias = releaseConfigValue("release.keyAlias", "LONGLOVE_KEY_ALIAS")
+val releaseKeyPassword = releaseConfigValue("release.keyPassword", "LONGLOVE_KEY_PASSWORD")
+val hasReleaseKeystore = releaseStorePath.isNotBlank() &&
+    releaseStorePassword.isNotBlank() &&
+    releaseKeyAlias.isNotBlank() &&
+    releaseKeyPassword.isNotBlank() &&
+    file(releaseStorePath).exists()
 
 android {
     namespace = "com.longlove.app"
@@ -23,9 +48,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -58,6 +98,7 @@ androidComponents {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
