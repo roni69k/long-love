@@ -23,6 +23,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -36,6 +38,7 @@ object FirebaseRepository {
     private const val CODE_LENGTH = 6
     private const val MAX_UPLOAD_DIMENSION = 720
     private const val MAX_FIRESTORE_IMAGE_BYTES = 360 * 1024
+    private val profileMutex = Mutex()
 
     fun isConfigured(context: Context): Boolean {
         return FirebaseApp.getApps(context).isNotEmpty()
@@ -120,37 +123,38 @@ object FirebaseRepository {
         }
     }
 
-    suspend fun ensureUserProfile(user: FirebaseUser, fallbackName: String): UserProfile {
-        val userRef = firestore().collection("users").document(user.uid)
-        val snap = userRef.get().await()
-        if (snap.exists()) {
-            val existing = snap.toObject(UserProfile::class.java)
-            if (existing != null && existing.inviteCode.isNotBlank()) {
-                return existing.copy(uid = user.uid)
+    suspend fun ensureUserProfile(user: FirebaseUser, fallbackName: String): UserProfile =
+        profileMutex.withLock {
+            val userRef = firestore().collection("users").document(user.uid)
+            val snap = userRef.get().await()
+            if (snap.exists()) {
+                val existing = snap.toObject(UserProfile::class.java)
+                if (existing != null && existing.inviteCode.isNotBlank()) {
+                    return@withLock existing.copy(uid = user.uid)
+                }
             }
+
+            val code = generateUniqueInviteCode()
+            val now = System.currentTimeMillis()
+            val profile = UserProfile(
+                uid = user.uid,
+                displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackName,
+                email = user.email.orEmpty(),
+                inviteCode = code,
+                friendIds = emptyList(),
+                fcmTokens = emptyList(),
+                createdAt = now
+            )
+
+            val batch = firestore().batch()
+            batch.set(userRef, profile)
+            batch.set(
+                firestore().collection("inviteCodes").document(code),
+                mapOf("uid" to user.uid, "createdAt" to now)
+            )
+            batch.commit().await()
+            profile
         }
-
-        val code = generateUniqueInviteCode()
-        val now = System.currentTimeMillis()
-        val profile = UserProfile(
-            uid = user.uid,
-            displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackName,
-            email = user.email.orEmpty(),
-            inviteCode = code,
-            friendIds = emptyList(),
-            fcmTokens = emptyList(),
-            createdAt = now
-        )
-
-        val batch = firestore().batch()
-        batch.set(userRef, profile)
-        batch.set(
-            firestore().collection("inviteCodes").document(code),
-            mapOf("uid" to user.uid, "createdAt" to now)
-        )
-        batch.commit().await()
-        return profile
-    }
 
     private suspend fun generateUniqueInviteCode(): String {
         repeat(8) {
