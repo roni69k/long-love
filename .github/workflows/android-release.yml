@@ -104,6 +104,7 @@ jobs:
             - Show sync and camera errors, and cancel previous-account data loads when switching accounts.
             - Refresh the widget in one tap, fetch only the newest photo, and process push updates immediately.
             - Add editable profile names/photos and mutual unfriend with confirmation.
+            - Make unfriend resilient to older Firebase rules and hide stale one-sided relationships.
             - Redesign home controls and the profile sheet with rounded liquid-glass surfaces, reflective highlights, and responsive icon motion.
             - Publish the included Firestore rules for secure pairing, profile editing, unfriend, and fast widget inboxes.
             - The included Firebase Cloud Function must be deployed separately for instant updates while the app is closed.

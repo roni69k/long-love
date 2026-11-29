@@ -200,7 +200,11 @@ object FirebaseRepository {
         }
     }
 
-    fun observeFriends(context: Context, friendIds: List<String>): Flow<List<UserProfile>> {
+    fun observeFriends(
+        context: Context,
+        currentUid: String,
+        friendIds: List<String>
+    ): Flow<List<UserProfile>> {
         if (!isConfigured(context)) return flowOf(emptyList())
         val ids = friendIds.distinct().filter { it.isNotBlank() }
         if (ids.isEmpty()) return flowOf(emptyList())
@@ -232,7 +236,13 @@ object FirebaseRepository {
                                 runCatching {
                                     snapshot.toObject(UserProfile::class.java)?.copy(uid = id)
                                 }.onSuccess { profile ->
-                                    if (profile == null) profiles.remove(id) else profiles[id] = profile
+                                    // A connection is active only while both profiles agree. This
+                                    // also hides stale one-sided links left by older Firestore rules.
+                                    if (profile == null || currentUid !in profile.friendIds) {
+                                        profiles.remove(id)
+                                    } else {
+                                        profiles[id] = profile
+                                    }
                                 }.onFailure {
                                     close(it)
                                     return@addSnapshotListener
@@ -304,10 +314,21 @@ object FirebaseRepository {
         }
         require(auth().currentUser?.uid == currentUid) { "Please sign in again." }
         val users = firestore().collection("users")
-        val batch = firestore().batch()
-        batch.update(users.document(currentUid), "friendIds", FieldValue.arrayRemove(friendUid))
-        batch.update(users.document(friendUid), "friendIds", FieldValue.arrayRemove(currentUid))
-        batch.commit().await()
+        // Break the relationship on the caller's profile first. Older deployed
+        // rules permit owners to edit only their own profile, so an atomic batch
+        // touching the friend's profile would reject both removals and make the
+        // friend immediately reappear. The peer cleanup is intentionally best
+        // effort; clients display only mutual relationships.
+        users.document(currentUid)
+            .update("friendIds", FieldValue.arrayRemove(friendUid))
+            .await()
+        try {
+            users.document(friendUid)
+                .update("friendIds", FieldValue.arrayRemove(currentUid))
+                .await()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+        }
 
         cleanupPairingRequest(currentUid, friendUid)
         cleanupPairingRequest(friendUid, currentUid)

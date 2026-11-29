@@ -107,7 +107,9 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
                             _uiState
                                 .map { it.profile?.friendIds.orEmpty() }
                                 .distinctUntilChanged()
-                                .flatMapLatest { FirebaseRepository.observeFriends(appContext, it) }
+                                .flatMapLatest {
+                                    FirebaseRepository.observeFriends(appContext, user.uid, it)
+                                }
                                 .catch { reportSyncFailure(it) }
                                 .collectLatest { friends ->
                                     _uiState.update { it.copy(friends = friends) }
