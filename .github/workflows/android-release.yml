@@ -25,10 +25,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK licenses and install API 37
+      - name: Accept Android SDK licenses
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools" || true
+          sdkmanager "build-tools;36.0.0" "platform-tools" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -41,17 +41,16 @@ jobs:
       - name: Prepare APK artifact
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/debug/app-debug.apk release-assets/LongLove-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/LongLove-1.0.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
-          name: LongLove ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          name: LongLove 1.0
           body: |
-            ## LongLove Android APK
-            - Install `LongLove-debug.apk` on Android 7.0+ (`minSdk 24`).
-            - Includes Liquid Aurora moving neon lights UI, CameraX photo capture, Jetpack Glance home-screen widget, and offline Demo Mode (plus Firebase cloud sync when configured with `google-services.json`).
-          files: release-assets/LongLove-debug.apk
+            ## LongLove 1.0 (Android APK)
+            - Download and install **`LongLove-1.0.apk`** on Android 7.0+ (`minSdk 24`).
+            - Tap **Try on Phone Now (Offline Demo Mode)** to test the Liquid Aurora moving neon lights UI, CameraX, and Jetpack Glance home-screen widget immediately, or connect Firebase for multi-phone live sync.
+          files: release-assets/LongLove-1.0.apk
           make_latest: true
-
