@@ -38,6 +38,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Launch published app
+        id: launch
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -45,6 +47,16 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/smoke-launch.sh app-under-test.apk
+      - name: Report startup crash
+        if: steps.launch.outcome == 'failure'
+        run: |
+          echo 'Published APK did not survive startup.'
+          cat startup-results/launch.txt || true
+          cat startup-results/crash.txt || true
+          grep -A 80 -E 'FATAL EXCEPTION|AndroidRuntime|Process: com.longlove.app' startup-results/logcat.txt || true
+          DETAILS=$(grep -A 35 -m 1 'FATAL EXCEPTION' startup-results/logcat.txt | head -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+          echo "::error title=Published APK startup crash::${DETAILS:-No fatal exception was captured; inspect the startup artifact.}"
+          exit 1
       - name: Upload startup evidence
         if: always()
         uses: actions/upload-artifact@v4
