@@ -49,7 +49,7 @@
 
 ## 💗 About
 
-**LongLove** is a native Android photo-sharing application designed for couples, long-distance relationships, and close friends.
+**LongLove** is a native Android photo-sharing widget application designed for couples, long-distance relationships, and close friends.
 
 Capture the little moments of your everyday life and share them directly to your loved one's home screen through a beautiful, automatically updating photo widget.
 
