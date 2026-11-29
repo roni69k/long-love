@@ -3,11 +3,14 @@ package com.longlove.app.ui.theme
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -16,23 +19,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -77,6 +88,93 @@ val LogoCoralGradientBrush = Brush.linearGradient(
 val SubtleGlassStrokeBrush = Brush.verticalGradient(
     colors = listOf(Color(0x40FFFFFF), Color(0x12FFFFFF))
 )
+
+fun Modifier.liquidGlass(
+    shape: Shape,
+    accent: Color = RosePrimary,
+    elevation: Dp = 12.dp
+): Modifier = this
+    .shadow(
+        elevation = elevation,
+        shape = shape,
+        ambientColor = accent.copy(alpha = 0.28f),
+        spotColor = accent.copy(alpha = 0.38f)
+    )
+    .clip(shape)
+    .background(
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0x42FFFFFF),
+                accent.copy(alpha = 0.20f),
+                Color(0xD9141022)
+            )
+        )
+    )
+    .border(
+        width = 1.15.dp,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xA3FFFFFF),
+                accent.copy(alpha = 0.58f),
+                Color(0x24FFFFFF)
+            )
+        ),
+        shape = shape
+    )
+
+@Composable
+fun LiquidGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = TextPrimary,
+    accent: Color = tint,
+    size: Dp = 48.dp,
+    iconSize: Dp = 22.dp,
+    enabled: Boolean = true
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "liquidGlassPress"
+    )
+    Box(
+        modifier = modifier
+            .size(size)
+            .scale(pressScale)
+            .alpha(if (enabled) 1f else 0.42f)
+            .liquidGlass(CircleShape, accent, elevation = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 4.dp)
+                .size(width = size * 0.44f, height = 1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color(0xD9FFFFFF), Color.Transparent)
+                    )
+                )
+        )
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
 
 private val LongLoveColorScheme = darkColorScheme(
     primary = RosePrimary,

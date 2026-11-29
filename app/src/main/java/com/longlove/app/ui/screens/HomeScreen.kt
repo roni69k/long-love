@@ -94,6 +94,7 @@ import com.longlove.app.ui.theme.CoralAccent
 import com.longlove.app.ui.theme.GlassBorder
 import com.longlove.app.ui.theme.GlassBorderStrong
 import com.longlove.app.ui.theme.LongLoveLogoMark
+import com.longlove.app.ui.theme.LiquidGlassIconButton
 import com.longlove.app.ui.theme.MintLive
 import com.longlove.app.ui.theme.NeonBackdrop
 import com.longlove.app.ui.theme.RoseCoralGradientBrush
@@ -104,6 +105,7 @@ import com.longlove.app.ui.theme.TextMuted
 import com.longlove.app.ui.theme.TextPrimary
 import com.longlove.app.ui.theme.TextSecondary
 import com.longlove.app.ui.theme.animatedRoseBorder
+import com.longlove.app.ui.theme.liquidGlass
 import com.longlove.app.ui.theme.velvetTextFieldColors
 import java.io.File
 
@@ -335,9 +337,7 @@ private fun TopHeaderBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(SurfaceGlass)
-            .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+            .liquidGlass(RoundedCornerShape(26.dp), RosePrimary, elevation = 10.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -351,9 +351,11 @@ private fun TopHeaderBar(
 
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorderStrong, RoundedCornerShape(50))
+                    .liquidGlass(
+                        RoundedCornerShape(50),
+                        if (friendCount > 0) MintLive else CoralAccent,
+                        elevation = 6.dp
+                    )
                     .clickable(onClick = onFriendsClick)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -409,31 +411,34 @@ private fun TopHeaderBar(
 
 @Composable
 private fun HeaderProfilePill(profile: UserProfile?, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(SurfaceElevatedGlass)
-            .border(1.dp, GlassBorder, CircleShape)
+            .size(40.dp)
+            .liquidGlass(CircleShape, RosePrimary, elevation = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
         val model = remember(profile?.profilePhotoUrl) {
             profileImageModel(profile?.profilePhotoUrl.orEmpty())
         }
-        if (model != null) {
-            AsyncImage(
-                model = model,
-                contentDescription = "Open profile",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(CircleShape)
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Rounded.AccountCircle,
-                contentDescription = "Open profile",
-                tint = TextSecondary,
-                modifier = Modifier.size(22.dp)
-            )
+        IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
+            if (model != null) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = "Open profile",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.AccountCircle,
+                    contentDescription = "Open profile",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
@@ -456,21 +461,15 @@ private fun HeaderIconPill(
     tint: Color,
     onClick: () -> Unit
 ) {
-    IconButton(
+    LiquidGlassIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
         onClick = onClick,
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(SurfaceElevatedGlass)
-            .border(1.dp, GlassBorder, CircleShape)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
-        )
-    }
+        tint = tint,
+        accent = tint,
+        size = 40.dp,
+        iconSize = 19.dp
+    )
 }
 
 @Composable
@@ -577,27 +576,23 @@ private fun CameraSnapCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    LiquidGlassIconButton(
+                        icon = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                        contentDescription = "Toggle flash",
                         onClick = onToggleFlash,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x8C080610))
-                            .border(1.dp, GlassBorder, CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = if (flashEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
-                            contentDescription = "Toggle flash",
-                            tint = if (flashEnabled) ChampagneGold else Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                        tint = if (flashEnabled) ChampagneGold else Color.White,
+                        accent = if (flashEnabled) ChampagneGold else RosePrimary,
+                        size = 44.dp,
+                        iconSize = 19.dp
+                    )
 
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x8C080610))
-                            .border(1.dp, GlassBorder, RoundedCornerShape(50))
+                            .liquidGlass(
+                                RoundedCornerShape(50),
+                                if (friendCount > 0) MintLive else RosePrimary,
+                                elevation = 8.dp
+                            )
                             .clickable(onClick = onOpenCircle)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -627,9 +622,7 @@ private fun CameraSnapCard(
                     Box(
                         modifier = Modifier
                             .size(62.dp)
-                            .clip(CircleShape)
-                            .background(SurfaceElevatedGlass)
-                            .border(1.dp, GlassBorderStrong, CircleShape),
+                            .liquidGlass(CircleShape, CoralAccent, elevation = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -678,21 +671,15 @@ private fun CameraSnapCard(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            LiquidGlassIconButton(
+                icon = Icons.Rounded.PhotoLibrary,
+                contentDescription = "Pick from gallery",
                 onClick = onOpenGallery,
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorderStrong, CircleShape)
-            ) {
-                Icon(
-                    Icons.Rounded.PhotoLibrary,
-                    contentDescription = "Pick from gallery",
-                    tint = ChampagneGold,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+                tint = ChampagneGold,
+                accent = ChampagneGold,
+                size = 58.dp,
+                iconSize = 24.dp
+            )
 
             Box(
                 modifier = Modifier
@@ -722,22 +709,16 @@ private fun CameraSnapCard(
                     }
             )
 
-            IconButton(
+            LiquidGlassIconButton(
+                icon = Icons.Rounded.Cameraswitch,
+                contentDescription = "Switch camera",
                 onClick = onToggleCamera,
                 enabled = hasCameraPermission,
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceElevatedGlass)
-                    .border(1.dp, GlassBorderStrong, CircleShape)
-            ) {
-                Icon(
-                    Icons.Rounded.Cameraswitch,
-                    contentDescription = "Switch camera",
-                    tint = CoralAccent,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+                tint = CoralAccent,
+                accent = CoralAccent,
+                size = 58.dp,
+                iconSize = 24.dp
+            )
         }
         cameraError?.let { message ->
             Text(text = message, color = TextSecondary, textAlign = TextAlign.Center)
@@ -774,19 +755,19 @@ private fun CapturedPhotoComposer(
                 modifier = Modifier.fillMaxSize()
             )
 
-            IconButton(
+            LiquidGlassIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = "Retake",
                 onClick = onRetake,
                 enabled = !isSending,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(14.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color(0x99080610))
-                    .border(1.dp, GlassBorder, CircleShape)
-            ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Retake", tint = Color.White)
-            }
+                    .padding(14.dp),
+                tint = Color.White,
+                accent = CoralAccent,
+                size = 44.dp,
+                iconSize = 20.dp
+            )
 
             Box(
                 modifier = Modifier

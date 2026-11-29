@@ -35,7 +35,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -60,7 +59,7 @@ import com.longlove.app.model.UserProfile
 import com.longlove.app.ui.theme.ChampagneGold
 import com.longlove.app.ui.theme.CoralAccent
 import com.longlove.app.ui.theme.GlassBorder
-import com.longlove.app.ui.theme.GlassBorderStrong
+import com.longlove.app.ui.theme.LiquidGlassIconButton
 import com.longlove.app.ui.theme.MintLive
 import com.longlove.app.ui.theme.RoseCoralGradientBrush
 import com.longlove.app.ui.theme.SurfaceElevatedGlass
@@ -144,29 +143,25 @@ fun FriendsSheet(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(
+                        LiquidGlassIconButton(
+                            icon = if (copiedNotice) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy code",
                             onClick = {
-                                val code = profile?.inviteCode ?: return@IconButton
+                                val code = profile?.inviteCode ?: return@LiquidGlassIconButton
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Invite Code", code))
                                 copiedNotice = true
                             },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceElevatedGlass)
-                                .border(1.dp, GlassBorderStrong, CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = if (copiedNotice) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                contentDescription = "Copy code",
-                                tint = if (copiedNotice) MintLive else ChampagneGold,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        IconButton(
+                            tint = if (copiedNotice) MintLive else ChampagneGold,
+                            accent = if (copiedNotice) MintLive else ChampagneGold,
+                            size = 42.dp,
+                            iconSize = 19.dp
+                        )
+                        LiquidGlassIconButton(
+                            icon = Icons.Rounded.Share,
+                            contentDescription = "Share code",
                             onClick = {
-                                val code = profile?.inviteCode ?: return@IconButton
+                                val code = profile?.inviteCode ?: return@LiquidGlassIconButton
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(
@@ -176,19 +171,11 @@ fun FriendsSheet(
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share invite code"))
                             },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceElevatedGlass)
-                                .border(1.dp, GlassBorderStrong, CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share code",
-                                tint = CoralAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                            tint = CoralAccent,
+                            accent = CoralAccent,
+                            size = 42.dp,
+                            iconSize = 19.dp
+                        )
                     }
                 }
             }
@@ -316,21 +303,16 @@ fun FriendsSheet(
                                     modifier = Modifier.size(22.dp)
                                 )
                             } else {
-                                IconButton(
+                                LiquidGlassIconButton(
+                                    icon = Icons.Rounded.PersonRemove,
+                                    contentDescription = "Remove $name",
                                     onClick = { pendingRemoval = friend },
                                     enabled = !actionsBusy,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(SurfaceGlass)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PersonRemove,
-                                        contentDescription = "Remove $name",
-                                        tint = CoralAccent,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                    tint = CoralAccent,
+                                    accent = CoralAccent,
+                                    size = 42.dp,
+                                    iconSize = 19.dp
+                                )
                             }
                         }
                     }
