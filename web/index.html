@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LongLove — Live Photo Widget &amp; Circle</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff2e93'/%3E%3Cstop offset='50%25' stop-color='%237c3aed'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%2305050a'/%3E%3Cpath d='M32 50S13 37.5 13 24.5C13 18.2 18 13.5 24 13.5c3.8 0 6.8 2 8 4.8 1.2-2.8 4.2-4.8 8-4.8 6 0 11 4.7 11 11C51 37.5 32 50 32 50z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Liquid Aurora + Moving Neon Border Lights Backdrop -->
+  <div class="moving-lights" aria-hidden="true">
+    <div class="aurora-ribbon ribbon-1"></div>
+    <div class="aurora-ribbon ribbon-2"></div>
+    <div class="aurora-ribbon ribbon-3"></div>
+    <div id="cursorGlow" class="cursor-glow"></div>
+  </div>
+
+  <!-- Auth Screen -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <span class="heart-badge">♥</span>
+        <h1>LongLove</h1>
+        <p class="subtitle">Register to get your unique 6-character code and share live photos with your partner or close friends.</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tabRegister" class="auth-tab active" type="button">Create Account</button>
+        <button id="tabLogin" class="auth-tab" type="button">Sign In</button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div id="nameFieldWrap" class="field">
+          <label for="authName">Your Name</label>
+          <input id="authName" type="text" placeholder="e.g. Alex" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" placeholder="alex@example.com" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password" required />
+        </div>
+        <p id="authError" class="auth-error hidden"></p>
+        <button id="authSubmitBtn" type="submit" class="primary-btn auth-submit">Create Account &amp; Get Code</button>
+      </form>
+
+      <p class="auth-tip">Tip: Open a second tab or incognito window to register your friend/GF and pair using your unique codes.</p>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="heart-badge">♥</span>
+        <div>
+          <h1>LongLove</h1>
+          <p class="subtitle">Signed in as <strong id="userDisplayName">You</strong> • Code: <strong id="headerInviteCode" class="code-highlight">------</strong></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="friendsBtn" class="pill-btn">
+          <span class="dot"></span>
+          <span id="friendCountLabel">0 Friends</span>
+        </button>
+        <button id="logoutBtn" class="ghost-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- Left: Home Screen Widget Simulator -->
+      <section class="panel widget-stage">
+        <div class="panel-header">
+          <h2>Home Screen Widget</h2>
+          <span class="badge">Live Sync</span>
+        </div>
+
+        <div class="phone-homescreen">
+          <div class="status-bar">
+            <span id="clockLabel">07:25</span>
+            <span>5G • 94%</span>
+          </div>
+
+          <div class="locket-widget" id="locketWidget" title="LongLove 2x2 Widget">
+            <img id="widgetPhoto" src="" alt="Latest widget moment" class="hidden" />
+            <div class="widget-empty" id="widgetEmpty">
+              <span class="empty-title">LongLove</span>
+              <span>Pair with your partner/friends using your code and snap a photo!</span>
+            </div>
+            <button id="widgetRefreshBtn" class="widget-refresh" title="Refresh widget">↻</button>
+            <div class="widget-overlay hidden" id="widgetOverlay">
+              <div class="widget-meta">
+                <span class="widget-sender" id="widgetSender"></span>
+                <span class="widget-time" id="widgetTime">now</span>
+              </div>
+              <p class="widget-caption" id="widgetCaption"></p>
+            </div>
+          </div>
+
+          <div class="mock-icons-row">
+            <div class="mock-icon"><span>📷</span><small>Camera</small></div>
+            <div class="mock-icon"><span>💬</span><small>Messages</small></div>
+            <div class="mock-icon active"><span>♥</span><small>LongLove</small></div>
+            <div class="mock-icon"><span>🎵</span><small>Music</small></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Middle: In-App Camera & Composer -->
+      <section class="panel camera-stage">
+        <div class="panel-header">
+          <h2>Snap &amp; Send</h2>
+          <span class="badge" id="sendTargetBadge">0 recipients</span>
+        </div>
+
+        <div class="viewfinder-wrap">
+          <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+          <img id="previewImage" src="" alt="Captured preview" class="hidden" />
+          <div id="cameraFallback" class="camera-fallback">
+            <p>Enable webcam, upload any photo, or use ✨ to snap &amp; send.</p>
+            <div class="fallback-btns">
+              <button id="enableCameraBtn" class="primary-btn" type="button">Enable Camera</button>
+              <label class="secondary-btn file-label">
+                Upload Photo
+                <input id="fileInput" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+          <button id="retakeBtn" class="retake-btn hidden" title="Retake" type="button">✕</button>
+        </div>
+
+        <div id="cameraControls" class="camera-controls">
+          <label class="circle-btn file-label" title="Pick from gallery">
+            🖼️
+            <input id="galleryInput" type="file" accept="image/*" hidden />
+          </label>
+          <button id="shutterBtn" class="shutter-btn" title="Take photo" type="button"></button>
+          <button id="presetBtn" class="circle-btn" title="Use sample card photo" type="button">✨</button>
+        </div>
+
+        <div id="composerBar" class="composer-bar hidden">
+          <input id="captionInput" type="text" maxlength="80" placeholder="Add a caption for their home screen..." />
+          <div class="composer-actions">
+            <button id="cancelSendBtn" class="ghost-btn" type="button">Retake</button>
+            <button id="sendBtn" class="primary-btn" type="button">Send to Widget</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Moments History Feed -->
+      <section class="panel history-stage">
+        <div class="panel-header">
+          <h2>Recent Moments</h2>
+          <span class="hint">Click any card to pin on widget</span>
+        </div>
+        <div id="momentsFeed" class="moments-feed"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Friends Pairing Modal -->
+  <div id="friendsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Your Circle</h3>
+        <button id="closeFriendsBtn" class="ghost-btn" type="button">✕</button>
+      </div>
+      <div class="invite-box">
+        <div>
+          <small>Your unique invite code</small>
+          <div id="myInviteCode" class="invite-code">------</div>
+        </div>
+        <button id="copyCodeBtn" class="secondary-btn" type="button">Copy</button>
+      </div>
+      <form id="pairForm" class="pair-form">
+        <input id="pairCodeInput" type="text" maxlength="8" placeholder="Enter friend / GF code..." required />
+        <button type="submit" class="primary-btn">Add</button>
+      </form>
+      <p id="pairFeedback" class="pair-feedback hidden"></p>
+      <div id="friendsList" class="friends-list"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <canvas id="captureCanvas" class="hidden"></canvas>
+  <script src="app.js"></script>
+</body>
+</html>

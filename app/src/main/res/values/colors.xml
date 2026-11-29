@@ -1,0 +1,8 @@
+<resources>
+    <color name="bg_dark">#060711</color>
+    <color name="surface_dark">#66121428</color>
+    <color name="neon_cyan">#00F5D4</color>
+    <color name="neon_pink">#FF2A85</color>
+    <color name="neon_violet">#7B2CBF</color>
+    <color name="white">#FFFFFF</color>
+</resources>
