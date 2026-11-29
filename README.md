@@ -5,7 +5,7 @@
 Snap live photos and send them straight to your partner's or close friends' Android home-screen widget.
 
 ## Download on Android
-1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-debug.apk`.
+1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-1.0.apk`.
 2. Open the `.apk` on your Android phone (allow *Install unknown apps* if prompted).
 3. Tap **Try on Phone Now (Offline Demo Mode)** to test the Liquid Aurora moving-lights UI, CameraX, and the **LongLove Photo** home-screen widget right away — or connect your own Firebase project for multi-phone live sync.
 
