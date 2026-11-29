@@ -1,58 +1,43 @@
-# LongLove
+# LongLove for Android
 
-💗 Long Love — A private, real-time photo-sharing app that brings loved ones closer through home screen widgets. Share little moments, stay connected, and make distance feel smaller.
+💗 **LongLove** is a native Android Locket-style photo widget app built with **Kotlin**, **Jetpack Compose**, **CameraX**, **Jetpack Glance**, and **Firebase** — compatible with **Android 7.0 (API 24) and newer**.
 
-Includes:
-- **Native Android App (`app/`)** — Kotlin, Jetpack Compose, CameraX, Jetpack Glance home-screen widget, and Firebase (Auth, Firestore, Storage, FCM), compatible down to **Android 6.0 (`minSdk = 23`)**.
-- **Web Preview & SQLite Server (`web/`)** — Interactive browser version with Liquid Aurora neon glassmorphism, user registration/sign-in, unique 6-character invite codes, mutual pairing, and live SSE photo widget sync backed by **SQLite (`node:sqlite`)**.
-- **Firebase Backend (`firebase/`)** — Firestore & Storage security rules plus `onMomentCreated` Cloud Function for instant widget push updates.
+Snap live photos and send them straight to your partner's or close friends' Android home-screen widget.
 
-## Features Implemented
-- **Home-Screen Photo Widget (`LongLoveWidget`)**: Built with Jetpack Glance (`2x2`+ resizable), displaying the latest photo, sender name, relative timestamp, optional caption, tap-to-open, and a manual refresh button.
+## Download & Test on Your Phone
+1. Go to [**Releases**](https://github.com/roni69k/long-love/releases) and download the latest `LongLove-debug.apk`.
+2. Open the `.apk` on your Android phone (allow *Install unknown apps* if prompted).
+3. Tap **Try on Phone Now (Offline Demo Mode)** to test the Liquid Aurora moving-lights UI, CameraX, and the **LongLove Photo** home-screen widget right away — or connect your own Firebase project for multi-phone live sync.
+
+## Features
+- **Home-Screen Photo Widget (`LongLoveWidget`)**: Built with Jetpack Glance (`2x2`+ resizable), displaying the latest photo, sender name, relative timestamp, caption, tap-to-open, and manual refresh.
+- **Liquid Aurora Neon Glass UI**: Translucent glass cards with animated moving neon lights (`NeonBackdrop`) across the app and widget.
+- **CameraX & Photo Composer**: Front/back camera toggle, flash toggle, gallery picker fallback, captions, and JPEG compression before upload.
+- **Unique 6-Character Invite Codes**: Register an account, get your unique 6-character code, and pair with your partner or close friends.
 - **Auto-Updating Widget Sync**:
-  - **Instant Push**: `LongLoveMessagingService` receives high-priority FCM `new_moment` data messages when a friend posts, caches the scaled bitmap locally (`WidgetStorage`), and refreshes the Glance widget immediately.
-  - **Background Fallback**: `WidgetSyncWorker` (WorkManager) refreshes periodically every 30 minutes and on-demand.
-  - **Live App Sync**: Opening the app updates the widget automatically from the real-time Firestore listener.
-- **Camera & Photo Composer**: CameraX viewfinder with front/back camera flip, flash toggle, gallery photo picker fallback, caption input, and JPEG compression before upload.
-- **Friend / Partner Pairing**: Every account gets a unique 6-character invite code (`FriendsSheet`) to link with your partner or close friends.
-- **1-Tap Widget Pinning**: Tap the Add-to-Home-Screen icon in the top bar to pin the widget directly from inside the app.
+  - **Instant Push**: `LongLoveMessagingService` receives high-priority FCM `new_moment` data payloads and updates the Glance widget immediately in the background.
+  - **Background Fallback**: `WidgetSyncWorker` (WorkManager) syncs periodically.
+- **Wide Android Compatibility**: Supports Android 7.0 (`minSdk = 24`) up to Android 16+ (`targetSdk = 36`, `compileSdk = 37`).
 
 ## Project Structure
-- `app/src/main/java/com/longlove/app/MainActivity.kt` — Entry point and runtime notification permission flow
-- `app/src/main/java/com/longlove/app/data/FirebaseRepository.kt` — Firebase Auth, invite-code pairing, Storage upload, and Firestore moment queries
-- `app/src/main/java/com/longlove/app/widget/LongLoveWidget.kt` — Jetpack Glance home-screen widget UI & refresh action
-- `app/src/main/java/com/longlove/app/sync/` — `WidgetStorage`, `WidgetUpdater`, `WidgetSyncWorker`, and `LongLoveMessagingService`
-- `app/src/main/java/com/longlove/app/ui/screens/` — `AuthScreen`, `HomeScreen` (camera + history), and `FriendsSheet`
-- `firebase/` — `firestore.rules`, `storage.rules`, and `functions/index.js` (`onMomentCreated` FCM trigger)
+- `app/` — Native Android app (Kotlin, Jetpack Compose, CameraX, Jetpack Glance, Firebase)
+- `firebase/` — Firestore security rules, Storage rules, and `onMomentCreated` Cloud Function for instant FCM widget pushes
+- `.github/workflows/android-release.yml` — Automated Android APK build & GitHub Releases workflow
+- `web/` — Optional standalone browser preview / SQLite prototype
 
-## Setup Instructions
-
-### 1. Create a Firebase Project
-1. Go to [Firebase Console](https://console.firebase.google.com/) and create a project.
-2. Add an Android app with package name **`com.longlove.app`**.
-3. Download **`google-services.json`** and place it at:
-   `app/google-services.json` (next to `app/google-services.json.example`).
-4. Enable in Firebase Console:
-   - **Authentication** -> Sign-in method -> **Email/Password**
-   - **Cloud Firestore** -> Create database
-   - **Storage** -> Enable Firebase Storage
-
-### 2. Deploy Firestore/Storage Rules & Push Cloud Function
-To make home-screen widgets update automatically in the background when a friend sends a photo:
-```bash
-cd firebase
-firebase deploy --only firestore:rules,storage
-cd functions
-npm install
-cd ..
-firebase deploy --only functions
-```
-*(Note: Cloud Functions require the Firebase Blaze pay-as-you-go plan, which includes a generous free tier. Without the Cloud Function deployed, widgets still refresh periodically via WorkManager and immediately when opening the app or tapping the widget's refresh button.)*
-
-### 3. Open & Run in Android Studio
-1. Install **Android Studio** (with Android SDK API 36/37 and JDK 17+).
-2. Open the `d:\Antigravity IDE\long love` folder in Android Studio.
-3. Wait for Gradle Sync to download dependencies and generate the Gradle wrapper.
-4. Run on a physical Android phone (recommended for testing CameraX + FCM + Home Screen Widget) or an Android emulator.
-5. Long-press your home screen -> **Widgets** -> **LongLove Photo** (or tap the pin-widget icon in the app's top bar).
-
+## Connecting Multi-Phone Cloud Sync (Firebase)
+To sync photos across two separate Android phones:
+1. Create a project in [Firebase Console](https://console.firebase.google.com/) and register Android package **`com.longlove.app`**.
+2. Download `google-services.json` and place it at `app/google-services.json` (see [app/google-services.json.example](app/google-services.json.example)).
+3. Enable **Authentication (Email/Password)**, **Cloud Firestore**, and **Firebase Storage**.
+4. Deploy the rules and push Cloud Function:
+   ```bash
+   cd firebase
+   firebase deploy --only firestore:rules,storage
+   cd functions && npm install && cd ..
+   firebase deploy --only functions
+   ```
+5. Build with Android Studio or Gradle:
+   ```bash
+   ./gradlew assembleDebug
+   ```

@@ -22,9 +22,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.random.Random
 
 data class LongLoveUiState(
     val isFirebaseConfigured: Boolean = true,
+    val isDemoMode: Boolean = false,
     val isSignedIn: Boolean = false,
     val isAuthBusy: Boolean = false,
     val isSending: Boolean = false,
@@ -57,7 +60,7 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             authFlow.flatMapLatest { user ->
-                _uiState.update { it.copy(isSignedIn = user != null) }
+                _uiState.update { it.copy(isSignedIn = user != null, isDemoMode = false) }
                 if (user == null) {
                     flowOf(null)
                 } else {
@@ -102,6 +105,33 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun enterDemoMode(displayName: String) {
+        val cleanName = displayName.trim().ifBlank { "You" }
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val code = buildString(6) {
+            repeat(6) { append(alphabet[Random.nextInt(alphabet.length)]) }
+        }
+        val demoProfile = UserProfile(
+            uid = "demo_user",
+            displayName = cleanName,
+            email = "demo@longlove.local",
+            inviteCode = code,
+            friendIds = emptyList(),
+            createdAt = System.currentTimeMillis()
+        )
+        _uiState.update {
+            it.copy(
+                isDemoMode = true,
+                isSignedIn = true,
+                profile = demoProfile,
+                friends = emptyList(),
+                moments = emptyList(),
+                errorMessage = null,
+                statusMessage = "Offline Demo Mode active — your code is $code"
+            )
+        }
+    }
+
     fun signIn(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Enter your email and password.") }
@@ -143,10 +173,13 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun signOut() {
-        FirebaseRepository.signOut(appContext)
+        if (!_uiState.value.isDemoMode) {
+            FirebaseRepository.signOut(appContext)
+        }
         WidgetStorage.clear(appContext)
         _uiState.update {
             it.copy(
+                isDemoMode = false,
                 isSignedIn = false,
                 profile = null,
                 friends = emptyList(),
@@ -156,11 +189,33 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun connectWithCode(code: String) {
-        val uid = _uiState.value.profile?.uid ?: return
+        val current = _uiState.value
+        val uid = current.profile?.uid ?: return
+        val normalized = code.trim().uppercase()
+        if (normalized.length < 4) {
+            _uiState.update { it.copy(errorMessage = "Enter a valid invite code.") }
+            return
+        }
+
+        if (current.isDemoMode) {
+            val demoFriend = UserProfile(
+                uid = "demo_$normalized",
+                displayName = "Partner ($normalized)",
+                inviteCode = normalized
+            )
+            _uiState.update {
+                it.copy(
+                    friends = (it.friends + demoFriend).distinctBy { f -> f.inviteCode },
+                    statusMessage = "Paired locally with $normalized (connect Firebase for multi-phone sync)!"
+                )
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isPairingBusy = true, errorMessage = null, statusMessage = null) }
             runCatching {
-                FirebaseRepository.connectByInviteCode(uid, code)
+                FirebaseRepository.connectByInviteCode(uid, normalized)
             }.onSuccess { friend ->
                 _uiState.update {
                     it.copy(
@@ -180,7 +235,41 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun sendMoment(imageUri: Uri, caption: String, onSent: () -> Unit) {
-        val profile = _uiState.value.profile ?: return
+        val current = _uiState.value
+        val profile = current.profile ?: return
+
+        if (current.isDemoMode) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isSending = true, errorMessage = null) }
+                val momentId = UUID.randomUUID().toString()
+                val localUri = WidgetStorage.copyUriToDemoFile(appContext, imageUri, momentId)
+                if (localUri == null) {
+                    _uiState.update { it.copy(isSending = false, errorMessage = "Could not read photo.") }
+                    return@launch
+                }
+                val moment = Moment(
+                    id = momentId,
+                    senderId = profile.uid,
+                    senderName = profile.displayName,
+                    recipientIds = current.friends.map { it.uid },
+                    participantIds = listOf(profile.uid),
+                    imageUrl = localUri.toString(),
+                    caption = caption.trim().take(80),
+                    createdAt = System.currentTimeMillis()
+                )
+                runCatching { WidgetUpdater.updateFromMoment(appContext, moment) }
+                _uiState.update {
+                    it.copy(
+                        isSending = false,
+                        moments = listOf(moment) + it.moments,
+                        statusMessage = "Saved & updated your Home Screen Widget!"
+                    )
+                }
+                onSent()
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, errorMessage = null, statusMessage = null) }
             runCatching {
@@ -216,6 +305,14 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshWidget() {
         viewModelScope.launch {
+            if (_uiState.value.isDemoMode) {
+                val first = _uiState.value.moments.firstOrNull()
+                if (first != null) {
+                    runCatching { WidgetUpdater.updateFromMoment(appContext, first) }
+                }
+                _uiState.update { it.copy(statusMessage = "Widget refreshed.") }
+                return@launch
+            }
             runCatching {
                 WidgetUpdater.refreshFromRemote(appContext)
             }.onSuccess {
@@ -255,4 +352,3 @@ class LongLoveViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(statusMessage = null, errorMessage = null) }
     }
 }
-

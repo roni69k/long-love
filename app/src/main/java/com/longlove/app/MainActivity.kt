@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
                         isBusy = uiState.isAuthBusy,
                         errorMessage = uiState.errorMessage,
                         onSignIn = viewModel::signIn,
-                        onSignUp = viewModel::signUp
+                        onSignUp = viewModel::signUp,
+                        onEnterDemoMode = viewModel::enterDemoMode
                     )
                 } else {
                     HomeScreen(

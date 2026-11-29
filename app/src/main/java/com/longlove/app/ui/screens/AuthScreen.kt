@@ -52,7 +52,8 @@ fun AuthScreen(
     isBusy: Boolean,
     errorMessage: String?,
     onSignIn: (String, String) -> Unit,
-    onSignUp: (String, String, String) -> Unit
+    onSignUp: (String, String, String) -> Unit,
+    onEnterDemoMode: (String) -> Unit
 ) {
     var isSignUpMode by remember { mutableStateOf(true) }
     var displayName by remember { mutableStateOf("") }
@@ -210,6 +211,19 @@ fun AuthScreen(
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
+                        }
+                    }
+
+                    if (!isFirebaseConfigured) {
+                        TextButton(
+                            onClick = { onEnterDemoMode(displayName) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Try on Phone Now (Offline Demo Mode)",
+                                color = NeonCyan,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
